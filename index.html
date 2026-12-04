@@ -1,0 +1,3627 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>PONG (1972) — Atari Arcade Edition</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Cinzel+Decorative:wght@700;900&family=IBM+Plex+Mono:wght@500;600;700&family=Playfair+Display:ital,wght@0,600;0,800;1,600&family=Press+Start+2P&display=swap" rel="stylesheet">
+    <style>
+        /* Theme Custom Properties (Default: 1972 Classic B&W) */
+        :root {
+            --crt-w: min(100vw, calc(100dvh * 4 / 3));
+            --crt-h: min(100dvh, calc(100vw * 3 / 4));
+            --bg-outer: #050505;
+            --bg-panel: #0e0e0e;
+            --bg-card: #151515;
+            --border-dim: #262626;
+            --border-mid: #404040;
+            --text-main: #f5f5f5;
+            --text-muted: #9a9a9a;
+            --text-dim: #666666;
+            --accent: #ffffff;
+            --accent-contrast: #050505;
+            --accent-glow: rgba(255, 255, 255, 0.28);
+            --crt-bg: #000000;
+            --crt-fg: #ffffff;
+            --crt-net: #707070;
+            --crt-vignette: rgba(0, 0, 0, 0.52);
+            --overlay-bg: rgba(4, 4, 4, 0.84);
+            --modal-bg: rgba(12, 12, 12, 0.96);
+            --hud-bg: rgba(0, 0, 0, 0.55);
+            --pause-btn-bg: rgba(15, 15, 15, 0.42);
+            --pause-btn-border: rgba(255, 255, 255, 0.25);
+        }
+
+        * {
+            box-sizing: border-box;
+            user-select: none;
+            -webkit-user-select: none;
+            -webkit-tap-highlight-color: transparent;
+        }
+
+        html, body {
+            margin: 0;
+            padding: 0;
+            width: 100%;
+            height: 100%;
+            overflow: hidden;
+            background-color: var(--bg-outer);
+            color: var(--text-main);
+            font-family: 'IBM Plex Mono', monospace;
+            transition: background-color 0.25s ease, color 0.25s ease;
+        }
+
+        .font-arcade {
+            font-family: 'Press Start 2P', monospace;
+        }
+
+        /* Fancier Mode Typography Overrides */
+        body.fancier-font {
+            font-family: 'Playfair Display', Georgia, serif;
+        }
+
+        body.fancier-font .font-arcade,
+        body.fancier-font .arcade-btn,
+        body.fancier-font .tab-btn,
+        body.fancier-font .pill-option {
+            font-family: 'Cinzel Decorative', 'Playfair Display', serif;
+            letter-spacing: 0.08em;
+            font-weight: 700;
+        }
+
+        body.fancier-font .pong-hero-title {
+            font-family: 'Cinzel Decorative', serif;
+            font-weight: 900;
+            letter-spacing: 0.16em;
+        }
+
+        /* Full-Viewport Border Stage & 4:3 CRT Container */
+        #stage-backdrop {
+            position: fixed;
+            inset: 0;
+            width: 100vw;
+            height: 100dvh;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            background-color: #030303;
+            overflow: hidden;
+            transition: background 0.3s ease;
+        }
+
+        /* Procedural Preset Side Borders */
+        #stage-backdrop.border-black {
+            background: #030303;
+        }
+
+        #stage-backdrop.border-woodgrain {
+            background:
+                repeating-linear-gradient(
+                    90deg,
+                    #3b1e0e 0px,
+                    #4e2813 14px,
+                    #2d160a 28px,
+                    #572d16 44px,
+                    #351b0c 60px
+                ),
+                linear-gradient(180deg, rgba(0, 0, 0, 0.25), rgba(0, 0, 0, 0.55));
+        }
+
+        #stage-backdrop.border-neon {
+            background:
+                radial-gradient(circle at 12% 50%, rgba(236, 72, 153, 0.28) 0%, transparent 48%),
+                radial-gradient(circle at 88% 50%, rgba(34, 211, 238, 0.28) 0%, transparent 48%),
+                repeating-linear-gradient(
+                    0deg,
+                    rgba(255, 255, 255, 0.04) 0px,
+                    rgba(255, 255, 255, 0.04) 1px,
+                    transparent 1px,
+                    transparent 24px
+                ),
+                #070514;
+        }
+
+        #stage-backdrop.border-schematic {
+            background-color: #07192c;
+            background-image:
+                linear-gradient(rgba(56, 189, 248, 0.16) 1px, transparent 1px),
+                linear-gradient(90deg, rgba(56, 189, 248, 0.16) 1px, transparent 1px),
+                linear-gradient(rgba(56, 189, 248, 0.07) 1px, transparent 1px),
+                linear-gradient(90deg, rgba(56, 189, 248, 0.07) 1px, transparent 1px);
+            background-size: 80px 80px, 80px 80px, 16px 16px, 16px 16px;
+        }
+
+        #stage-backdrop.border-carbon {
+            background-color: #111317;
+            background-image:
+                radial-gradient(#262a33 15%, transparent 16%),
+                radial-gradient(#1c1f26 15%, transparent 16%);
+            background-size: 14px 14px;
+            background-position: 0 0, 7px 7px;
+        }
+
+        #stage-backdrop.border-crtmold {
+            background:
+                radial-gradient(circle at center, #2c2a26 0%, #191815 72%, #0d0c0b 100%);
+        }
+
+        #stage-backdrop.border-cosmos {
+            background-color: #04040c;
+            background-image:
+                radial-gradient(1.5px 1.5px at 14% 22%, #ffffff 50%, transparent 100%),
+                radial-gradient(1px 1px at 84% 18%, #93c5fd 50%, transparent 100%),
+                radial-gradient(2px 2px at 8% 74%, #fde68a 50%, transparent 100%),
+                radial-gradient(1.5px 1.5px at 91% 66%, #ffffff 50%, transparent 100%),
+                radial-gradient(1px 1px at 19% 48%, #c4b5fd 50%, transparent 100%),
+                radial-gradient(1px 1px at 88% 86%, #ffffff 50%, transparent 100%),
+                radial-gradient(circle at 10% 35%, rgba(79, 70, 229, 0.22), transparent 45%),
+                radial-gradient(circle at 90% 70%, rgba(14, 165, 233, 0.18), transparent 45%);
+        }
+
+        #stage-backdrop.border-pcb {
+            background-color: #052214;
+            background-image:
+                linear-gradient(90deg, rgba(16, 185, 129, 0.14) 2px, transparent 2px),
+                linear-gradient(0deg, rgba(16, 185, 129, 0.14) 2px, transparent 2px),
+                radial-gradient(circle at 24px 24px, rgba(52, 211, 153, 0.35) 3px, transparent 4px);
+            background-size: 48px 48px;
+        }
+
+        #stage-backdrop.border-retrotile {
+            background-color: #161124;
+            background-image:
+                linear-gradient(45deg, #211936 25%, transparent 25%),
+                linear-gradient(-45deg, #211936 25%, transparent 25%),
+                linear-gradient(45deg, transparent 75%, #211936 75%),
+                linear-gradient(-45deg, transparent 75%, #211936 75%);
+            background-size: 32px 32px;
+            background-position: 0 0, 0 16px, 16px -16px, -16px 0;
+        }
+
+        /* 4:3 CRT Viewport Frame */
+        #crt-frame {
+            position: relative;
+            width: var(--crt-w);
+            height: var(--crt-h);
+            background-color: var(--crt-bg);
+            box-shadow:
+                0 0 0 3px #181818,
+                0 0 0 6px #090909,
+                0 24px 60px rgba(0, 0, 0, 0.85);
+            overflow: hidden;
+        }
+
+        #pong-canvas {
+            display: block;
+            width: 100%;
+            height: 100%;
+            image-rendering: pixelated;
+            touch-action: none;
+        }
+
+        /* Optional CRT Scanlines & Edge Vignette */
+        .crt-scanlines {
+            position: absolute;
+            inset: 0;
+            pointer-events: none;
+            background: linear-gradient(
+                rgba(18, 16, 16, 0) 50%,
+                rgba(0, 0, 0, 0.26) 50%
+            );
+            background-size: 100% 4px;
+            z-index: 6;
+            transition: opacity 0.2s ease;
+        }
+
+        .crt-vignette {
+            position: absolute;
+            inset: 0;
+            pointer-events: none;
+            background: radial-gradient(
+                circle at center,
+                transparent 62%,
+                var(--crt-vignette) 100%
+            );
+            z-index: 7;
+        }
+
+        /* Minimal Translucent Top-Right Icon-Only Pause Button */
+        #pause-icon-btn {
+            position: absolute;
+            top: clamp(8px, 2.2%, 14px);
+            right: clamp(8px, 2.2%, 14px);
+            z-index: 15;
+            width: clamp(34px, 5.2%, 42px);
+            height: clamp(34px, 5.2%, 42px);
+            border-radius: 10px;
+            background: var(--pause-btn-bg);
+            border: 1.5px solid var(--pause-btn-border);
+            color: var(--crt-fg);
+            backdrop-filter: blur(4px);
+            -webkit-backdrop-filter: blur(4px);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            cursor: pointer;
+            opacity: 0.72;
+            transition: opacity 0.15s ease, transform 0.12s ease, border-color 0.15s ease;
+        }
+
+        #pause-icon-btn:hover {
+            opacity: 1;
+            border-color: var(--accent);
+            transform: scale(1.05);
+        }
+
+        #pause-icon-btn:active {
+            transform: scale(0.95);
+        }
+
+        /* Dynamic Top-Left 4:3 CRT Telemetry Pill (Inside 4:3 Game Area) */
+        #hud-telemetry {
+            position: absolute;
+            top: clamp(8px, 2.2%, 14px);
+            left: clamp(8px, 2.2%, 14px);
+            z-index: 15;
+            padding: 5px 10px;
+            border-radius: 8px;
+            background: var(--hud-bg);
+            border: 1.5px solid var(--pause-btn-border);
+            color: var(--text-main);
+            font-size: clamp(10px, 1.6vw, 13px);
+            font-weight: 700;
+            letter-spacing: 0.06em;
+            pointer-events: none;
+            backdrop-filter: blur(4px);
+            -webkit-backdrop-filter: blur(4px);
+            box-shadow: 0 4px 14px rgba(0, 0, 0, 0.35);
+            transition: border-color 0.2s ease, color 0.2s ease, background-color 0.2s ease;
+        }
+
+        /* Full-Screen Overlays (Contained inside 4:3 CRT Frame) */
+        .arcade-overlay {
+            position: absolute;
+            inset: 0;
+            z-index: 25;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            background: var(--overlay-bg);
+            backdrop-filter: blur(3px);
+            -webkit-backdrop-filter: blur(3px);
+            padding: clamp(12px, 3%, 22px);
+        }
+        /* Oversized Retro PONG Logo (Scaled to 4:3 CRT Frame) */
+        .pong-hero-title {
+            font-family: 'Press Start 2P', monospace;
+            font-size: clamp(3.1rem, 11.5vmin, 7.6rem);
+            line-height: 1;
+            letter-spacing: 0.14em;
+            margin-right: -0.14em;
+            color: var(--accent);
+            text-shadow:
+                0 6px 0 var(--border-mid),
+                0 0 30px var(--accent-glow);
+        }
+
+        #pause-icon-btn:active {
+            transform: scale(0.95);
+        }
+
+        /* Dynamic Top-Left Viewport Telemetry Pill (Always Top-Left of Screen) */
+        #hud-telemetry {
+            position: fixed;
+            top: 14px;
+            left: 14px;
+            z-index: 32;
+            padding: 6px 12px;
+            border-radius: 8px;
+            background: var(--hud-bg);
+            border: 1.5px solid var(--pause-btn-border);
+            color: var(--text-main);
+            font-size: 13px;
+            font-weight: 700;
+            letter-spacing: 0.06em;
+            pointer-events: none;
+            backdrop-filter: blur(4px);
+            -webkit-backdrop-filter: blur(4px);
+            box-shadow: 0 4px 14px rgba(0, 0, 0, 0.35);
+            transition: border-color 0.2s ease, color 0.2s ease, background-color 0.2s ease;
+        }
+
+        /* Full-Screen Overlays */
+        .arcade-overlay {
+            position: absolute;
+            inset: 0;
+            z-index: 25;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            background: var(--overlay-bg);
+            backdrop-filter: blur(3px);
+            -webkit-backdrop-filter: blur(3px);
+            padding: 20px;
+        }
+
+        /* Staggered Title Screen Entrance Animations */
+        @keyframes titleDropIn {
+            0% {
+                opacity: 0;
+                transform: translateY(-48px) scale(0.95);
+            }
+            100% {
+                opacity: 1;
+                transform: translateY(0) scale(1);
+            }
+        }
+
+        @keyframes actionsFadeUp {
+            0% {
+                opacity: 0;
+                transform: translateY(24px);
+            }
+            100% {
+                opacity: 1;
+                transform: translateY(0);
+            }
+        }
+
+        .animate-title-drop {
+            animation: titleDropIn 0.7s cubic-bezier(0.22, 1, 0.36, 1) both;
+        }
+
+        .animate-actions-delayed {
+            animation: actionsFadeUp 0.55s cubic-bezier(0.22, 1, 0.36, 1) 0.45s both;
+        }
+
+        .animate-prompt-delayed {
+            animation: actionsFadeUp 0.5s ease 0.75s both;
+        }
+
+        /* Oversized Retro PONG Logo */
+        .pong-hero-title {
+            font-family: 'Press Start 2P', monospace;
+            font-size: clamp(4.4rem, 14.5vw, 8.8rem);
+            line-height: 1;
+            letter-spacing: 0.14em;
+            margin-right: -0.14em;
+            color: var(--accent);
+            text-shadow:
+                0 8px 0 var(--border-mid),
+                0 0 34px var(--accent-glow);
+        }
+
+        /* Arcade Buttons */
+        .arcade-btn {
+            font-family: 'Press Start 2P', monospace;
+            border-radius: 10px;
+            border: 2px solid var(--border-mid);
+            background-color: var(--bg-card);
+            color: var(--text-main);
+            transition: transform 0.12s ease, background-color 0.15s ease, border-color 0.15s ease, box-shadow 0.15s ease;
+            cursor: pointer;
+        }
+
+        .arcade-btn:hover {
+            border-color: var(--accent);
+            transform: translateY(-1px);
+        }
+
+        .arcade-btn:active {
+            transform: translateY(1px);
+        }
+
+        .arcade-btn-primary {
+            background-color: var(--accent);
+            color: var(--accent-contrast);
+            border-color: var(--accent);
+            box-shadow: 0 0 20px var(--accent-glow);
+        }
+
+        .arcade-btn-primary:hover {
+            filter: brightness(1.06);
+        }
+
+        /* Unified Modals (Contained inside 4:3 CRT Game Area) */
+        #settings-modal,
+        #game-options-modal {
+            position: absolute;
+            inset: 0;
+            z-index: 40;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            background: rgba(0, 0, 0, 0.72);
+            backdrop-filter: blur(4px);
+            -webkit-backdrop-filter: blur(4px);
+            padding: clamp(8px, 2.2%, 16px);
+        }
+
+        .settings-panel {
+            width: 95%;
+            height: 95%;
+            max-width: none;
+            max-height: none;
+            display: flex;
+            flex-direction: column;
+            background: var(--modal-bg);
+            border: 2px solid var(--border-mid);
+            border-radius: 14px;
+            box-shadow: 0 20px 50px rgba(0, 0, 0, 0.85);
+            overflow: hidden;
+        }
+
+        .tab-btn {
+            font-family: 'Press Start 2P', monospace;
+            font-size: 9px;
+            padding: 11px 12px;
+            border-radius: 8px;
+            border: 1.5px solid var(--border-dim);
+            color: var(--text-muted);
+            background: var(--bg-card);
+            cursor: pointer;
+            white-space: nowrap;
+            flex: 1 1 auto;
+            text-align: center;
+            transition: all 0.15s ease;
+        }
+
+        @media (min-width: 640px) {
+            .tab-btn {
+                font-size: 10px;
+                padding: 12px 14px;
+            }
+        }
+
+        .tab-btn:hover {
+            color: var(--text-main);
+            background: var(--bg-card);
+        }
+
+        .tab-btn.active {
+            background: var(--accent);
+            color: var(--accent-contrast);
+            border-color: var(--accent);
+        }
+
+        .pill-option {
+            font-family: 'Press Start 2P', monospace;
+            font-size: 10px;
+            padding: 10px 8px;
+            border-radius: 8px;
+            border: 1.5px solid var(--border-dim);
+            background: var(--bg-card);
+            color: var(--text-muted);
+            cursor: pointer;
+            transition: all 0.14s ease;
+            text-align: center;
+        }
+
+        .pill-option:hover {
+            border-color: var(--border-mid);
+            color: var(--text-main);
+        }
+
+        .pill-option.active {
+            background: var(--accent);
+            color: var(--accent-contrast);
+            border-color: var(--accent);
+        }
+
+        /* Custom Scrollbar inside Settings Modal */
+        .settings-scroll::-webkit-scrollbar {
+            width: 6px;
+        }
+        .settings-scroll::-webkit-scrollbar-track {
+            background: transparent;
+        }
+        .settings-scroll::-webkit-scrollbar-thumb {
+            background: var(--border-mid);
+            border-radius: 999px;
+        }
+
+        .hidden {
+            display: none !important;
+        }
+    </style>
+</head>
+<body>
+    <!-- Full-Viewport Bezel Stage (Outer Borders Only) -->
+    <div id="stage-backdrop" class="border-black">
+        <!-- 4:3 CRT Monitor Viewport (All Game UI, HUD & Modals Contained Inside) -->
+        <div id="crt-frame">
+            <canvas id="pong-canvas"></canvas>
+
+            <!-- Scanline & Vignette Layers -->
+            <div id="crt-scanlines" class="crt-scanlines"></div>
+            <div class="crt-vignette"></div>
+
+            <!-- Always-Top-Left 4:3 Dynamic Telemetry Pill (FPS & Rally, In-Game Only) -->
+            <div id="hud-telemetry" class="hidden">60 FPS • RALLY 0</div>
+
+            <!-- Minimal Translucent Icon-Only Pause Button -->
+            <button id="pause-icon-btn" class="hidden" aria-label="Pause Game" title="Pause (P / Esc)">
+                <svg width="16" height="16" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true">
+                    <rect x="3" y="2" width="3.5" height="12" rx="1"></rect>
+                    <rect x="9.5" y="2" width="3.5" height="12" rx="1"></rect>
+                </svg>
+            </button>
+
+            <!-- TITLE SCREEN OVERLAY -->
+            <div id="title-overlay" class="arcade-overlay justify-between py-8 sm:py-12 px-6 sm:px-10">
+                <div id="title-hero-block" class="flex flex-col items-center text-center mt-4 animate-title-drop">
+                    <h1 class="pong-hero-title">PONG</h1>
+                </div>
+
+                <div id="title-actions-block" class="flex flex-col gap-4 w-full max-w-[82%] animate-actions-delayed">
+                    <button id="title-start-btn" class="arcade-btn arcade-btn-primary py-5 sm:py-6 px-8 text-base sm:text-xl tracking-wider">
+                        START GAME
+                    </button>
+                    <button id="title-game-btn" class="arcade-btn py-4 sm:py-5 px-8 text-sm sm:text-lg tracking-wider">
+                        GAME OPTIONS
+                    </button>
+                    <button id="title-settings-btn" class="arcade-btn py-4 sm:py-5 px-8 text-sm sm:text-lg tracking-wider">
+                        SETTINGS
+                    </button>
+                </div>
+
+                <p id="title-status-line" class="font-arcade text-[10px] sm:text-sm mb-1 tracking-widest text-center animate-prompt-delayed" style="color: var(--text-muted);">
+                    1P VS AI • CLASSIC 1972 • FIRST TO 11
+                </p>
+            </div>
+
+            <!-- PAUSE MENU OVERLAY -->
+            <div id="pause-overlay" class="arcade-overlay hidden">
+                <div class="w-[92%] max-w-[540px] max-h-[92%] overflow-y-auto settings-scroll rounded-2xl p-5 sm:p-6 flex flex-col justify-between gap-3.5 border-2"
+                     style="background: var(--modal-bg); border-color: var(--border-mid);">
+                    <div class="text-center">
+                        <h2 class="font-arcade text-xl sm:text-2xl tracking-wider" style="color: var(--accent);">PAUSED</h2>
+                        <p id="pause-mode-label" class="text-xs sm:text-sm mt-1.5" style="color: var(--text-muted);">
+                            1P VS AI • CLASSIC 1972
+                        </p>
+                    </div>
+
+                    <!-- Control Guide Card -->
+                    <div class="rounded-xl p-3.5 sm:p-4 border text-xs sm:text-sm leading-relaxed"
+                         style="background: var(--bg-card); border-color: var(--border-dim);">
+                        <div class="font-arcade text-[10px] sm:text-xs mb-2.5 tracking-wider" style="color: var(--accent);">
+                            CONTROL GUIDE
+                        </div>
+                        <div class="grid grid-cols-2 gap-x-3 gap-y-1.5">
+                            <span style="color: var(--text-muted);">1P / LEFT:</span>
+                            <span class="text-right font-semibold">W / S or MOUSE</span>
+                            <span style="color: var(--text-muted);">2P / RIGHT:</span>
+                            <span class="text-right font-semibold">UP / DOWN ARROWS</span>
+                            <span style="color: var(--text-muted);">TOUCHSCREEN:</span>
+                            <span class="text-right font-semibold">DRAG COURT SIDE</span>
+                            <span style="color: var(--text-muted);">PAUSE / RESUME:</span>
+                            <span class="text-right font-semibold">P or ESC</span>
+                        </div>
+                    </div>
+
+                    <div class="flex flex-col gap-2.5">
+                        <button id="pause-resume-btn" class="arcade-btn arcade-btn-primary py-3 sm:py-3.5 text-xs sm:text-sm">
+                            RESUME
+                        </button>
+                        <div class="grid grid-cols-2 gap-2.5">
+                            <button id="pause-settings-btn" class="arcade-btn py-3 text-[10px] sm:text-xs">
+                                SETTINGS
+                            </button>
+                            <button id="pause-restart-btn" class="arcade-btn py-3 text-[10px] sm:text-xs">
+                                RESTART
+                            </button>
+                        </div>
+                        <button id="pause-title-btn" class="arcade-btn py-3 text-[10px] sm:text-xs">
+                            TITLE SCREEN
+                        </button>
+                    </div>
+                </div>
+            </div>
+
+            <!-- MATCH OVERLAY -->
+            <div id="gameover-overlay" class="arcade-overlay hidden">
+                <div class="w-[94%] h-[94%] rounded-2xl p-6 sm:p-8 text-center flex flex-col justify-between gap-4 border-2"
+                     style="background: var(--modal-bg); border-color: var(--border-mid);">
+                    <span class="font-arcade text-xs sm:text-sm tracking-widest mt-2" style="color: var(--text-muted);">
+                        MATCH COMPLETE
+                    </span>
+                    <div>
+                        <h2 id="winner-headline" class="font-arcade text-2xl sm:text-4xl leading-relaxed" style="color: var(--accent);">
+                            PLAYER 1 WINS!
+                        </h2>
+                        <div id="final-score-line" class="font-arcade text-3xl sm:text-5xl py-4 mt-2" style="color: var(--text-main);">
+                            11 — 7
+                        </div>
+                    </div>
+                    <div class="flex flex-col gap-3 mb-1">
+                        <button id="gameover-rematch-btn" class="arcade-btn arcade-btn-primary py-4 sm:py-5 text-sm sm:text-base">
+                            PLAY AGAIN
+                        </button>
+                        <button id="gameover-settings-btn" class="arcade-btn py-3.5 sm:py-4 text-xs sm:text-sm">
+                            SETTINGS
+                        </button>
+                        <button id="gameover-title-btn" class="arcade-btn py-3.5 sm:py-4 text-xs sm:text-sm">
+                            TITLE SCREEN
+                        </button>
+                    </div>
+                </div>
+            </div>
+
+            <!-- STANDALONE GAME OPTIONS MODAL (CONTAINED IN 4:3 CRT FRAME) -->
+            <div id="game-options-modal" class="hidden" role="dialog" aria-modal="true" aria-labelledby="game-options-title">
+                <div class="settings-panel">
+                    <!-- Modal Header -->
+                    <div class="flex items-center justify-between px-5 py-4 border-b shrink-0" style="border-color: var(--border-dim);">
+            <!-- Modal Header -->
+            <div class="flex items-center justify-between px-5 py-4 border-b shrink-0" style="border-color: var(--border-dim);">
+                <div>
+                    <h2 id="game-options-title" class="font-arcade text-xs sm:text-sm tracking-wider" style="color: var(--accent);">
+                        GAME OPTIONS
+                    </h2>
+                    <p class="text-xs sm:text-sm mt-1" style="color: var(--text-muted);">
+                        Configure players, AI skill, match length, and court rules
+                    </p>
+                </div>
+                <div class="flex items-center gap-2">
+                    <button id="game-options-play-btn" class="arcade-btn arcade-btn-primary px-3.5 py-2 text-[10px]">
+                        PLAY NOW
+                    </button>
+                    <button id="game-options-close-btn" class="arcade-btn px-3.5 py-2 text-[10px]">
+                        DONE
+                    </button>
+                </div>
+            </div>
+
+            <!-- Organized Scrollable Game Options Body -->
+            <div class="settings-scroll overflow-y-auto p-5 sm:p-6 flex-1 flex flex-col gap-5">
+                <!-- Top Two-Column Grid: Match Setup & Scoring Rules -->
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                    <!-- Card 1: Players & AI Skill -->
+                    <div class="rounded-xl p-4 border flex flex-col gap-4" style="background: var(--bg-panel); border-color: var(--border-dim);">
+                        <div class="font-arcade text-[10px] tracking-wider" style="color: var(--accent);">
+                            1. MATCHUP &amp; AI SKILL
+                        </div>
+
+                        <div>
+                            <label class="block font-arcade text-[9px] mb-2" style="color: var(--text-muted);">PLAYERS</label>
+                            <div class="grid grid-cols-3 gap-2">
+                                <button class="pill-option" data-setting="matchType" data-value="1p">1P VS AI</button>
+                                <button class="pill-option" data-setting="matchType" data-value="2p">2P LOCAL</button>
+                                <button class="pill-option" data-setting="matchType" data-value="aivai">AI VS AI</button>
+                            </div>
+                        </div>
+
+                        <div>
+                            <label class="block font-arcade text-[9px] mb-2" style="color: var(--text-muted);">AI DIFFICULTY</label>
+                            <div class="grid grid-cols-3 gap-2">
+                                <button class="pill-option" data-setting="aiDifficulty" data-value="easy">EASY</button>
+                                <button class="pill-option" data-setting="aiDifficulty" data-value="classic">CLASSIC</button>
+                                <button class="pill-option" data-setting="aiDifficulty" data-value="hard">HARD</button>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Card 2: Points to Win & Controls -->
+                    <div class="rounded-xl p-4 border flex flex-col gap-4" style="background: var(--bg-panel); border-color: var(--border-dim);">
+                        <div class="font-arcade text-[10px] tracking-wider" style="color: var(--accent);">
+                            2. SCORING &amp; CONTROLS
+                        </div>
+
+                        <div>
+                            <label class="block font-arcade text-[9px] mb-2" style="color: var(--text-muted);">POINTS TO WIN</label>
+                            <div class="grid grid-cols-4 gap-2">
+                                <button class="pill-option" data-setting="winScore" data-value="5">5 PTS</button>
+                                <button class="pill-option" data-setting="winScore" data-value="11">11 PTS</button>
+                                <button class="pill-option" data-setting="winScore" data-value="15">15 PTS</button>
+                                <button class="pill-option" data-setting="winScore" data-value="21">21 PTS</button>
+                            </div>
+                        </div>
+
+                        <div class="rounded-lg p-3 border text-xs leading-relaxed" style="background: var(--bg-card); border-color: var(--border-dim);">
+                            <div class="flex justify-between">
+                                <span style="color: var(--text-muted);">1P / LEFT:</span>
+                                <span>W / S or MOUSE</span>
+                            </div>
+                            <div class="flex justify-between mt-1">
+                                <span style="color: var(--text-muted);">2P / RIGHT:</span>
+                                <span>UP / DOWN ARROWS</span>
+                            </div>
+                            <div class="flex justify-between mt-1">
+                                <span style="color: var(--text-muted);">TOUCH / PAUSE:</span>
+                                <span>DRAG SIDE • P / ESC</span>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Card 3: Court Game Mode -->
+                <div class="rounded-xl p-4 border flex flex-col gap-3" style="background: var(--bg-panel); border-color: var(--border-dim);">
+                    <div class="font-arcade text-[10px] tracking-wider" style="color: var(--accent);">
+                        3. COURT GAME MODE
+                    </div>
+                    <div id="game-modes-grid" class="grid grid-cols-1 sm:grid-cols-2 gap-2.5"></div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+            <!-- SETTINGS MODAL (CONTAINED IN 4:3 CRT FRAME) -->
+            <div id="settings-modal" class="hidden" role="dialog" aria-modal="true" aria-labelledby="settings-modal-title">
+                <div class="settings-panel">
+            <!-- Modal Header -->
+            <div class="flex items-center justify-between px-5 py-4 border-b shrink-0" style="border-color: var(--border-dim);">
+                <div>
+                    <h2 id="settings-modal-title" class="font-arcade text-xs sm:text-sm tracking-wider" style="color: var(--accent);">
+                        SETTINGS
+                    </h2>
+                    <p class="text-xs sm:text-sm mt-1" style="color: var(--text-muted);">
+                        Customize presentation style, cabinet borders, CRT themes, AV &amp; extras
+                    </p>
+                </div>
+                <button id="settings-close-btn" class="arcade-btn px-3.5 py-2 text-[10px]">
+                    DONE
+                </button>
+            </div>
+
+            <!-- Navigation Tabs -->
+            <div class="flex flex-wrap gap-2 px-5 py-3 border-b shrink-0" style="border-color: var(--border-dim); background: var(--bg-panel);">
+                <button class="tab-btn active" data-tab="style">STYLE</button>
+                <button class="tab-btn" data-tab="borders">BORDERS</button>
+                <button class="tab-btn" data-tab="themes">THEMES</button>
+                <button class="tab-btn" data-tab="av">AV &amp; RULES</button>
+                <button class="tab-btn" data-tab="extras">EXTRAS</button>
+            </div>
+
+            <!-- Scrollable Tab Content Area -->
+            <div class="settings-scroll overflow-y-auto p-5 sm:p-6 flex-1 flex flex-col gap-5">
+                <!-- TAB 1: STYLE -->
+                <div id="tab-panel-style" class="flex flex-col gap-4">
+                    <label class="block font-arcade text-[10px]" style="color: var(--text-muted);">VISUAL PRESENTATION PRESET</label>
+                    <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                        <button class="style-card-btn text-left p-3.5 rounded-xl border transition-all cursor-pointer" data-style="arcade">
+                            <div class="font-arcade text-[10px] mb-1.5">ARCADE ACCURATE</div>
+                            <div class="text-xs sm:text-sm leading-snug opacity-80">
+                                Authentic 1972 discrete square hardware visuals with zero trails or modern FX.
+                            </div>
+                        </button>
+                        <button class="style-card-btn text-left p-3.5 rounded-xl border transition-all cursor-pointer" data-style="default">
+                            <div class="font-arcade text-[10px] mb-1.5">DEFAULT</div>
+                            <div class="text-xs sm:text-sm leading-snug opacity-80">
+                                Clean retro enhancements: subtle ghost trails, court rails, paddle recoil &amp; serve reticle.
+                            </div>
+                        </button>
+                        <button class="style-card-btn text-left p-3.5 rounded-xl border transition-all cursor-pointer" data-style="fancy">
+                            <div class="font-arcade text-[10px] mb-1.5">FANCY MODE</div>
+                            <div class="text-xs sm:text-sm leading-snug opacity-80">
+                                Full neon phosphor bloom, spark particles, shockwave rings &amp; tapered trails.
+                            </div>
+                        </button>
+                    </div>
+
+                    <!-- Arcade Accurate Info Box -->
+                    <div id="style-options-arcade" class="hidden rounded-xl p-4 border text-xs sm:text-sm leading-relaxed"
+                         style="background: var(--bg-card); border-color: var(--border-dim); color: var(--text-muted);">
+                        <span class="font-arcade text-[10px] block mb-1.5" style="color: var(--accent);">1972 HARDWARE SPEC LOCKED</span>
+                        All post-1972 trails, glow shaders, and impact particles are bypassed for pure discrete raster fidelity.
+                    </div>
+
+                    <!-- Default Mode Sub-Options -->
+                    <div id="style-options-default" class="rounded-xl p-4 border flex flex-col gap-3.5" style="background: var(--bg-panel); border-color: var(--border-dim);">
+                        <div class="font-arcade text-[10px] tracking-wider" style="color: var(--accent);">DEFAULT MODE OPTIONS</div>
+
+                        <div>
+                            <label class="block font-arcade text-[9px] mb-2" style="color: var(--text-muted);">BALL GHOST TRAIL</label>
+                            <div class="grid grid-cols-3 gap-2">
+                                <button class="pill-option" data-setting="defaultTrail" data-value="off">OFF</button>
+                                <button class="pill-option" data-setting="defaultTrail" data-value="subtle">SUBTLE</button>
+                                <button class="pill-option" data-setting="defaultTrail" data-value="long">LONG</button>
+                            </div>
+                        </div>
+
+                        <div class="flex items-center justify-between gap-4 p-3 rounded-lg border" style="background: var(--bg-card); border-color: var(--border-dim);">
+                            <span class="font-arcade text-[9px] sm:text-[10px]">COURT RAILS &amp; CENTER RING</span>
+                            <button id="toggle-default-rails-btn" class="pill-option min-w-[72px]">ON</button>
+                        </div>
+
+                        <div class="flex items-center justify-between gap-4 p-3 rounded-lg border" style="background: var(--bg-card); border-color: var(--border-dim);">
+                            <span class="font-arcade text-[9px] sm:text-[10px]">PADDLE RECOIL &amp; SCORE POP</span>
+                            <button id="toggle-default-recoil-btn" class="pill-option min-w-[72px]">ON</button>
+                        </div>
+
+                        <div class="flex items-center justify-between gap-4 p-3 rounded-lg border" style="background: var(--bg-card); border-color: var(--border-dim);">
+                            <span class="font-arcade text-[9px] sm:text-[10px]">SERVE LAUNCH RETICLE</span>
+                            <button id="toggle-default-reticle-btn" class="pill-option min-w-[72px]">ON</button>
+                        </div>
+                    </div>
+
+                    <!-- Fancy Mode Sub-Options -->
+                    <div id="style-options-fancy" class="hidden rounded-xl p-4 border flex flex-col gap-3.5" style="background: var(--bg-panel); border-color: var(--border-dim);">
+                        <div class="font-arcade text-[10px] tracking-wider" style="color: var(--accent);">FANCY MODE OPTIONS</div>
+
+                        <div>
+                            <label class="block font-arcade text-[9px] mb-2" style="color: var(--text-muted);">PHOSPHOR BLOOM GLOW</label>
+                            <div class="grid grid-cols-3 gap-2">
+                                <button class="pill-option" data-setting="fancyGlow" data-value="off">OFF</button>
+                                <button class="pill-option" data-setting="fancyGlow" data-value="medium">MEDIUM</button>
+                                <button class="pill-option" data-setting="fancyGlow" data-value="max">MAX</button>
+                            </div>
+                        </div>
+
+                        <div>
+                            <label class="block font-arcade text-[9px] mb-2" style="color: var(--text-muted);">IMPACT SPARK PARTICLES</label>
+                            <div class="grid grid-cols-3 gap-2">
+                                <button class="pill-option" data-setting="fancyParticles" data-value="off">OFF</button>
+                                <button class="pill-option" data-setting="fancyParticles" data-value="normal">NORMAL</button>
+                                <button class="pill-option" data-setting="fancyParticles" data-value="heavy">HEAVY</button>
+                            </div>
+                        </div>
+
+                        <div>
+                            <label class="block font-arcade text-[9px] mb-2" style="color: var(--text-muted);">TAPERED MOTION TRAIL</label>
+                            <div class="grid grid-cols-3 gap-2">
+                                <button class="pill-option" data-setting="fancyTrail" data-value="off">OFF</button>
+                                <button class="pill-option" data-setting="fancyTrail" data-value="standard">STANDARD</button>
+                                <button class="pill-option" data-setting="fancyTrail" data-value="long">LONG</button>
+                            </div>
+                        </div>
+
+                        <div class="flex items-center justify-between gap-4 p-3 rounded-lg border" style="background: var(--bg-card); border-color: var(--border-dim);">
+                            <span class="font-arcade text-[9px] sm:text-[10px]">IMPACT SHOCKWAVE RINGS</span>
+                            <button id="toggle-fancy-shockwaves-btn" class="pill-option min-w-[72px]">ON</button>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- TAB 2: BORDERS -->
+                <div id="tab-panel-borders" class="hidden flex flex-col gap-4">
+                    <div>
+                        <label class="block font-arcade text-[10px] mb-2.5" style="color: var(--text-muted);">4:3 CABINET BEZEL PRESETS</label>
+                        <div id="border-presets-grid" class="grid grid-cols-3 gap-2.5"></div>
+                    </div>
+
+                    <div class="rounded-xl p-4 border flex flex-col gap-3" style="background: var(--bg-panel); border-color: var(--border-dim);">
+                        <div class="flex flex-wrap items-center justify-between gap-2">
+                            <div>
+                                <div class="font-arcade text-[10px] mb-1">CUSTOM IMAGE BORDER</div>
+                                <div class="text-xs" style="color: var(--text-muted);">Upload a custom bezel wallpaper around the 4:3 CRT screen</div>
+                            </div>
+                            <label class="arcade-btn px-3.5 py-2 text-[10px] inline-block cursor-pointer">
+                                UPLOAD IMAGE
+                                <input id="custom-border-input" type="file" accept="image/*" class="hidden">
+                            </label>
+                        </div>
+
+                        <div id="custom-border-controls" class="hidden flex flex-col gap-2.5 pt-2 border-t" style="border-color: var(--border-dim);">
+                            <div class="flex items-center justify-between gap-2 text-xs">
+                                <span id="custom-border-name" class="truncate font-semibold">Custom Border</span>
+                                <button id="clear-custom-border-btn" class="pill-option px-3 py-1.5 text-[9px]">REMOVE</button>
+                            </div>
+                            <div class="grid grid-cols-3 gap-2">
+                                <button class="pill-option gs-fit-btn" data-fit="cover">COVER</button>
+                                <button class="pill-option gs-fit-btn" data-fit="contain">CONTAIN</button>
+                                <button class="pill-option gs-fit-btn" data-fit="repeat">TILE</button>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- TAB 3: THEMES -->
+                <div id="tab-panel-themes" class="hidden flex flex-col gap-4">
+                    <div>
+                        <label class="block font-arcade text-[10px] mb-2.5" style="color: var(--text-muted);">CRT PHOSPHOR &amp; HARDWARE THEMES</label>
+                        <div id="themes-grid" class="grid grid-cols-2 sm:grid-cols-3 gap-2.5"></div>
+                    </div>
+
+                    <!-- Custom Theme Studio -->
+                    <div class="rounded-xl p-4 border flex flex-col gap-3" style="background: var(--bg-panel); border-color: var(--border-dim);">
+                        <div class="flex items-center justify-between gap-2">
+                            <span class="font-arcade text-[10px]" style="color: var(--accent);">CUSTOM THEME STUDIO</span>
+                            <button id="activate-custom-theme-btn" class="pill-option px-3 py-1.5 text-[9px]">APPLY CUSTOM</button>
+                        </div>
+                        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                            <label class="flex items-center justify-between gap-3 p-3 rounded-lg border cursor-pointer" style="background: var(--bg-card); border-color: var(--border-dim);">
+                                <div>
+                                    <div class="font-arcade text-[9px] mb-1">BACKGROUND</div>
+                                    <div id="custom-bg-hex" class="text-xs font-mono opacity-80">#090D16</div>
+                                </div>
+                                <input id="custom-theme-bg-input" type="color" value="#090d16" class="w-10 h-10 rounded cursor-pointer border-0 bg-transparent">
+                            </label>
+                            <label class="flex items-center justify-between gap-3 p-3 rounded-lg border cursor-pointer" style="background: var(--bg-card); border-color: var(--border-dim);">
+                                <div>
+                                    <div class="font-arcade text-[9px] mb-1">PADDLES &amp; BALL</div>
+                                    <div id="custom-fg-hex" class="text-xs font-mono opacity-80">#00FFCC</div>
+                                </div>
+                                <input id="custom-theme-fg-input" type="color" value="#00ffcc" class="w-10 h-10 rounded cursor-pointer border-0 bg-transparent">
+                            </label>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- TAB 4: AV & RULES -->
+                <div id="tab-panel-av" class="hidden flex flex-col gap-3.5">
+                    <label class="block font-arcade text-[10px] mb-1" style="color: var(--text-muted);">AUDIO, DISPLAY &amp; FEEDBACK</label>
+
+                    <div class="flex items-center justify-between gap-4 p-4 rounded-xl border" style="background: var(--bg-card); border-color: var(--border-dim);">
+                        <div>
+                            <div class="font-arcade text-[10px] sm:text-xs mb-1">CRT SCANLINES</div>
+                            <div class="text-sm sm:text-base leading-snug" style="color: var(--text-muted);">
+                                Horizontal raster scanline overlay across the 4:3 monitor tube.
+                            </div>
+                        </div>
+                        <button id="toggle-scanlines-btn" class="pill-option min-w-[76px] shrink-0">ON</button>
+                    </div>
+
+                    <div class="flex items-center justify-between gap-4 p-4 rounded-xl border" style="background: var(--bg-card); border-color: var(--border-dim);">
+                        <div>
+                            <div class="font-arcade text-[10px] sm:text-xs mb-1">FPS &amp; RALLY HUD</div>
+                            <div class="text-sm sm:text-base leading-snug" style="color: var(--text-muted);">
+                                Displays live frame rate and active rally counter in the top-left corner during matches.
+                            </div>
+                        </div>
+                        <button id="toggle-fps-btn" class="pill-option min-w-[76px] shrink-0">ON</button>
+                    </div>
+
+                    <div class="flex items-center justify-between gap-4 p-4 rounded-xl border" style="background: var(--bg-card); border-color: var(--border-dim);">
+                        <div>
+                            <div class="font-arcade text-[10px] sm:text-xs mb-1">SCREEN SHAKE</div>
+                            <div class="text-sm sm:text-base leading-snug" style="color: var(--text-muted);">
+                                Subtle cabinet vibration on paddle impacts and goals.
+                            </div>
+                        </div>
+                        <button id="toggle-shake-btn" class="pill-option min-w-[76px] shrink-0">OFF</button>
+                    </div>
+
+                    <div class="flex items-center justify-between gap-4 p-4 rounded-xl border" style="background: var(--bg-card); border-color: var(--border-dim);">
+                        <div>
+                            <div class="font-arcade text-[10px] sm:text-xs mb-1">ARCADE AUDIO</div>
+                            <div class="text-sm sm:text-base leading-snug" style="color: var(--text-muted);">
+                                Discrete 1972 square-wave paddle, wall, score, and menu tones.
+                            </div>
+                        </div>
+                        <button id="toggle-sound-btn" class="pill-option min-w-[76px] shrink-0">ON</button>
+                    </div>
+                </div>
+
+                <!-- TAB 5: EXTRAS -->
+                <div id="tab-panel-extras" class="hidden flex flex-col gap-3.5">
+                    <label class="block font-arcade text-[10px] mb-1" style="color: var(--text-muted);">SPECIAL MODIFIERS &amp; NOVELTY MODES</label>
+
+                    <div class="flex items-center justify-between gap-4 p-4 rounded-xl border" style="background: var(--bg-card); border-color: var(--border-dim);">
+                        <div>
+                            <div class="font-arcade text-[10px] sm:text-xs mb-1">DOPAMINE MODE</div>
+                            <div class="text-sm sm:text-base leading-snug" style="color: var(--text-muted);">
+                                Maximum sensory reward overload: floating hype callouts, escalating combo pitches, hit-stop impact freezes, confetti bursts, and combo streak multipliers.
+                            </div>
+                        </div>
+                        <button id="toggle-dopamine-btn" class="pill-option min-w-[76px] shrink-0">OFF</button>
+                    </div>
+
+                    <div class="flex items-center justify-between gap-4 p-4 rounded-xl border" style="background: var(--bg-card); border-color: var(--border-dim);">
+                        <div>
+                            <div class="font-arcade text-[10px] sm:text-xs mb-1">FANCIER MODE</div>
+                            <div class="text-sm sm:text-base leading-snug" style="color: var(--text-muted);">
+                                Replaces all pixel arcade fonts across menus, titles, and callouts with ornate calligraphic &amp; royal serif typography.
+                            </div>
+                        </div>
+                        <button id="toggle-fancier-btn" class="pill-option min-w-[76px] shrink-0">OFF</button>
+                    </div>
+
+                    <div class="flex items-center justify-between gap-4 p-4 rounded-xl border" style="background: var(--bg-card); border-color: var(--border-dim);">
+                        <div>
+                            <div class="font-arcade text-[10px] sm:text-xs mb-1">CLUTCH SLOW-MO</div>
+                            <div class="text-sm sm:text-base leading-snug" style="color: var(--text-muted);">
+                                Dramatic bullet-time dilation triggers automatically when a high-speed shot approaches a paddle for frame-perfect last-second saves.
+                            </div>
+                        </div>
+                        <button id="toggle-slowmo-btn" class="pill-option min-w-[76px] shrink-0">OFF</button>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+        </div>
+    </div>
+
+    <script>
+        /**
+         * 1972 Atari Pong Arcade Engine
+         * Single-file self-contained implementation with 7 game modes, 12 CRT themes,
+         * 9 procedural 4:3 bezel borders + custom image border support, and Web Audio synthesis.
+         */
+
+        const VIRTUAL_WIDTH = 800;
+        const VIRTUAL_HEIGHT = 600;
+        const PADDLE_WIDTH = 14;
+        const DEFAULT_PADDLE_HEIGHT = 84;
+        const MIN_PADDLE_HEIGHT = 24;
+        const PADDLE_MARGIN = 34;
+        const BALL_SIZE = 14;
+        const BASE_BALL_SPEED = 430;
+        const MAX_BALL_SPEED = 980;
+        const PADDLE_SPEED = 540;
+
+        const GAME_MODES = [
+            {
+                id: 'classic',
+                name: 'CLASSIC 1972',
+                desc: 'Original 8-segment paddle reflection angles and progressive rally speed.'
+            },
+            {
+                id: 'multiball',
+                name: 'CHAOS MULTI-BALL',
+                desc: 'Spawns an extra ball every 4 paddle hits (up to 5 simultaneous balls).'
+            },
+            {
+                id: 'speed',
+                name: 'SPEED DEMON',
+                desc: 'Blistering serve velocity, rapid rally acceleration, and boosted paddles.'
+            },
+            {
+                id: 'gravity',
+                name: 'GRAVITY WELL',
+                desc: 'Central singularity bends, swirls, and slingshots shots across the court.'
+            },
+            {
+                id: 'shrink',
+                name: 'SHRINKING PADDLES',
+                desc: 'Scoring a point or hitting 6-shot rallies shrinks paddles toward razor-thin.'
+            },
+            {
+                id: 'bumper',
+                name: 'BUMPER PINBALL',
+                desc: 'Three electrified midfield bumpers deflect and accelerate shots.'
+            },
+            {
+                id: 'stealth',
+                name: 'INVISIBLE BALL',
+                desc: 'Ball cloaks as it crosses midfield, flashing only on hits and bounces.'
+            },
+            {
+                id: 'extreme',
+                name: 'EXTREME',
+                desc: 'Total mayhem: Multi-Ball, Speed Demon, Gravity Well, Shrinking Paddles, Bumpers & Stealth all at once!'
+            }
+        ];
+
+        const BORDER_PRESETS = [
+            { id: 'black', name: 'PURE BLACK', swatch: '#030303' },
+            { id: 'woodgrain', name: '1972 WOODGRAIN', swatch: 'linear-gradient(90deg, #3b1e0e, #572d16, #2d160a)' },
+            { id: 'neon', name: 'NEON ARCADE', swatch: 'linear-gradient(135deg, #ec4899, #070514, #22d3ee)' },
+            { id: 'schematic', name: 'BLUEPRINT GRID', swatch: '#07192c' },
+            { id: 'carbon', name: 'CARBON STEEL', swatch: '#1c1f26' },
+            { id: 'crtmold', name: 'CRT CABINET', swatch: '#2c2a26' },
+            { id: 'cosmos', name: 'DEEP COSMOS', swatch: '#090b24' },
+            { id: 'pcb', name: 'CIRCUIT PCB', swatch: '#052214' },
+            { id: 'retrotile', name: 'ARCADE TILE', swatch: '#211936' }
+        ];
+
+        const THEMES = {
+            classic: {
+                name: '1972 CLASSIC',
+                bgOuter: '#050505',
+                bgPanel: '#0e0e0e',
+                bgCard: '#151515',
+                borderDim: '#262626',
+                borderMid: '#444444',
+                textMain: '#f5f5f5',
+                textMuted: '#9a9a9a',
+                textDim: '#666666',
+                accent: '#ffffff',
+                accentContrast: '#050505',
+                accentGlow: 'rgba(255, 255, 255, 0.28)',
+                crtBg: '#000000',
+                crtFg: '#ffffff',
+                crtSecondary: '#a3a3a3',
+                crtNet: '#6e6e6e',
+                crtVignette: 'rgba(0, 0, 0, 0.52)',
+                overlayBg: 'rgba(4, 4, 4, 0.82)',
+                modalBg: 'rgba(12, 12, 12, 0.96)',
+                hudBg: 'rgba(0, 0, 0, 0.55)',
+                pauseBtnBg: 'rgba(15, 15, 15, 0.45)',
+                pauseBtnBorder: 'rgba(255, 255, 255, 0.26)'
+            },
+            p31green: {
+                name: 'P31 PHOSPHOR',
+                bgOuter: '#020a04',
+                bgPanel: '#06140a',
+                bgCard: '#0a1f10',
+                borderDim: '#143d20',
+                borderMid: '#236938',
+                textMain: '#4ade80',
+                textMuted: '#22c55e',
+                textDim: '#15803d',
+                accent: '#4ade80',
+                accentContrast: '#021206',
+                accentGlow: 'rgba(74, 222, 128, 0.35)',
+                crtBg: '#020b04',
+                crtFg: '#4ade80',
+                crtSecondary: '#22c55e',
+                crtNet: '#166534',
+                crtVignette: 'rgba(0, 8, 2, 0.58)',
+                overlayBg: 'rgba(2, 11, 4, 0.84)',
+                modalBg: 'rgba(5, 18, 8, 0.96)',
+                hudBg: 'rgba(2, 14, 5, 0.65)',
+                pauseBtnBg: 'rgba(6, 24, 11, 0.5)',
+                pauseBtnBorder: 'rgba(74, 222, 128, 0.35)'
+            },
+            p3amber: {
+                name: 'P3 AMBER',
+                bgOuter: '#0c0702',
+                bgPanel: '#170e04',
+                bgCard: '#221506',
+                borderDim: '#452a0c',
+                borderMid: '#784914',
+                textMain: '#fbbf24',
+                textMuted: '#d97706',
+                textDim: '#92400e',
+                accent: '#fbbf24',
+                accentContrast: '#140a02',
+                accentGlow: 'rgba(251, 191, 36, 0.35)',
+                crtBg: '#0d0701',
+                crtFg: '#fbbf24',
+                crtSecondary: '#f59e0b',
+                crtNet: '#78350f',
+                crtVignette: 'rgba(10, 5, 0, 0.58)',
+                overlayBg: 'rgba(13, 7, 1, 0.84)',
+                modalBg: 'rgba(20, 12, 3, 0.96)',
+                hudBg: 'rgba(16, 9, 2, 0.65)',
+                pauseBtnBg: 'rgba(28, 16, 4, 0.5)',
+                pauseBtnBorder: 'rgba(251, 191, 36, 0.35)'
+            },
+            cybercyan: {
+                name: 'CYBER CYAN',
+                bgOuter: '#030a10',
+                bgPanel: '#071521',
+                bgCard: '#0c2033',
+                borderDim: '#163b5c',
+                borderMid: '#246094',
+                textMain: '#38bdf8',
+                textMuted: '#0ea5e9',
+                textDim: '#0369a1',
+                accent: '#38bdf8',
+                accentContrast: '#03101a',
+                accentGlow: 'rgba(56, 189, 248, 0.35)',
+                crtBg: '#030b12',
+                crtFg: '#38bdf8',
+                crtSecondary: '#7dd3fc',
+                crtNet: '#0c4a6e',
+                crtVignette: 'rgba(2, 8, 16, 0.58)',
+                overlayBg: 'rgba(3, 11, 18, 0.84)',
+                modalBg: 'rgba(6, 18, 29, 0.96)',
+                hudBg: 'rgba(4, 14, 24, 0.65)',
+                pauseBtnBg: 'rgba(8, 24, 38, 0.5)',
+                pauseBtnBorder: 'rgba(56, 189, 248, 0.35)'
+            },
+            synthwave: {
+                name: 'SYNTHWAVE',
+                bgOuter: '#0d0414',
+                bgPanel: '#170824',
+                bgCard: '#230d36',
+                borderDim: '#471a6e',
+                borderMid: '#7e22ce',
+                textMain: '#f472b6',
+                textMuted: '#c084fc',
+                textDim: '#86198f',
+                accent: '#f472b6',
+                accentContrast: '#160521',
+                accentGlow: 'rgba(244, 114, 182, 0.38)',
+                crtBg: '#0e0417',
+                crtFg: '#f472b6',
+                crtSecondary: '#22d3ee',
+                crtNet: '#6b21a8',
+                crtVignette: 'rgba(10, 2, 18, 0.58)',
+                overlayBg: 'rgba(14, 4, 23, 0.84)',
+                modalBg: 'rgba(21, 7, 34, 0.96)',
+                hudBg: 'rgba(18, 5, 28, 0.65)',
+                pauseBtnBg: 'rgba(28, 9, 44, 0.5)',
+                pauseBtnBorder: 'rgba(244, 114, 182, 0.35)'
+            },
+            gameboy: {
+                name: 'DMG POCKET',
+                bgOuter: '#1b2416',
+                bgPanel: '#25311e',
+                bgCard: '#304027',
+                borderDim: '#49613b',
+                borderMid: '#688a54',
+                textMain: '#9bbc0f',
+                textMuted: '#8bac0f',
+                textDim: '#5c7522',
+                accent: '#9bbc0f',
+                accentContrast: '#0f380f',
+                accentGlow: 'rgba(155, 188, 15, 0.3)',
+                crtBg: '#0f380f',
+                crtFg: '#9bbc0f',
+                crtSecondary: '#8bac0f',
+                crtNet: '#306230',
+                crtVignette: 'rgba(10, 28, 10, 0.5)',
+                overlayBg: 'rgba(15, 42, 15, 0.86)',
+                modalBg: 'rgba(22, 46, 20, 0.96)',
+                hudBg: 'rgba(15, 42, 15, 0.68)',
+                pauseBtnBg: 'rgba(20, 52, 20, 0.55)',
+                pauseBtnBorder: 'rgba(155, 188, 15, 0.4)'
+            },
+            virtualred: {
+                name: 'VIRTUAL RED',
+                bgOuter: '#0d0101',
+                bgPanel: '#180303',
+                bgCard: '#240505',
+                borderDim: '#4a0b0b',
+                borderMid: '#851414',
+                textMain: '#ff3b3b',
+                textMuted: '#dc2626',
+                textDim: '#991b1b',
+                accent: '#ff3b3b',
+                accentContrast: '#140202',
+                accentGlow: 'rgba(255, 59, 59, 0.35)',
+                crtBg: '#0a0000',
+                crtFg: '#ff3b3b',
+                crtSecondary: '#f87171',
+                crtNet: '#7f1d1d',
+                crtVignette: 'rgba(10, 0, 0, 0.6)',
+                overlayBg: 'rgba(12, 1, 1, 0.85)',
+                modalBg: 'rgba(20, 3, 3, 0.96)',
+                hudBg: 'rgba(15, 2, 2, 0.65)',
+                pauseBtnBg: 'rgba(28, 4, 4, 0.5)',
+                pauseBtnBorder: 'rgba(255, 59, 59, 0.35)'
+            },
+            c64blue: {
+                name: 'C64 BLUE',
+                bgOuter: '#1d1847',
+                bgPanel: '#28225e',
+                bgCard: '#352e7a',
+                borderDim: '#4f46a8',
+                borderMid: '#786ef2',
+                textMain: '#a59fff',
+                textMuted: '#8982f5',
+                textDim: '#645ec7',
+                accent: '#a59fff',
+                accentContrast: '#241e59',
+                accentGlow: 'rgba(165, 159, 255, 0.32)',
+                crtBg: '#352879',
+                crtFg: '#a59fff',
+                crtSecondary: '#7c71da',
+                crtNet: '#6c5eb5',
+                crtVignette: 'rgba(22, 16, 56, 0.5)',
+                overlayBg: 'rgba(34, 26, 82, 0.85)',
+                modalBg: 'rgba(39, 30, 92, 0.96)',
+                hudBg: 'rgba(34, 26, 82, 0.65)',
+                pauseBtnBg: 'rgba(46, 36, 108, 0.55)',
+                pauseBtnBorder: 'rgba(165, 159, 255, 0.4)'
+            },
+            vectrex: {
+                name: 'VECTREX ICE',
+                bgOuter: '#04080d',
+                bgPanel: '#09111a',
+                bgCard: '#101d2b',
+                borderDim: '#1e354d',
+                borderMid: '#365e87',
+                textMain: '#e0f2fe',
+                textMuted: '#bae6fd',
+                textDim: '#7dd3fc',
+                accent: '#e0f2fe',
+                accentContrast: '#07111c',
+                accentGlow: 'rgba(224, 242, 254, 0.38)',
+                crtBg: '#050a10',
+                crtFg: '#e0f2fe',
+                crtSecondary: '#93c5fd',
+                crtNet: '#334155',
+                crtVignette: 'rgba(2, 6, 12, 0.56)',
+                overlayBg: 'rgba(5, 10, 16, 0.84)',
+                modalBg: 'rgba(9, 17, 26, 0.96)',
+                hudBg: 'rgba(6, 12, 20, 0.65)',
+                pauseBtnBg: 'rgba(12, 22, 34, 0.5)',
+                pauseBtnBorder: 'rgba(224, 242, 254, 0.35)'
+            },
+            plasma: {
+                name: 'PLASMA CHERRY',
+                bgOuter: '#12040a',
+                bgPanel: '#1f0812',
+                bgCard: '#2e0c1b',
+                borderDim: '#591634',
+                borderMid: '#942456',
+                textMain: '#fb7185',
+                textMuted: '#f43f5e',
+                textDim: '#be123c',
+                accent: '#fb7185',
+                accentContrast: '#19050d',
+                accentGlow: 'rgba(251, 113, 133, 0.35)',
+                crtBg: '#120409',
+                crtFg: '#fb7185',
+                crtSecondary: '#fda4af',
+                crtNet: '#881337',
+                crtVignette: 'rgba(14, 2, 8, 0.58)',
+                overlayBg: 'rgba(18, 4, 9, 0.84)',
+                modalBg: 'rgba(26, 6, 14, 0.96)',
+                hudBg: 'rgba(20, 5, 11, 0.65)',
+                pauseBtnBg: 'rgba(34, 8, 18, 0.5)',
+                pauseBtnBorder: 'rgba(251, 113, 133, 0.35)'
+            },
+            solargold: {
+                name: 'ATARI GOLD',
+                bgOuter: '#120d03',
+                bgPanel: '#1f1706',
+                bgCard: '#2e2209',
+                borderDim: '#574011',
+                borderMid: '#8f691c',
+                textMain: '#fde047',
+                textMuted: '#eab308',
+                textDim: '#a16207',
+                accent: '#fde047',
+                accentContrast: '#171103',
+                accentGlow: 'rgba(253, 224, 71, 0.35)',
+                crtBg: '#110c02',
+                crtFg: '#fde047',
+                crtSecondary: '#facc15',
+                crtNet: '#713f12',
+                crtVignette: 'rgba(12, 8, 1, 0.58)',
+                overlayBg: 'rgba(17, 12, 2, 0.84)',
+                modalBg: 'rgba(25, 18, 4, 0.96)',
+                hudBg: 'rgba(20, 14, 3, 0.65)',
+                pauseBtnBg: 'rgba(32, 23, 5, 0.5)',
+                pauseBtnBorder: 'rgba(253, 224, 71, 0.35)'
+            },
+            inverse: {
+                name: 'INVERSE',
+                bgOuter: '#e5e5e5',
+                bgPanel: '#f2f2f2',
+                bgCard: '#ffffff',
+                borderDim: '#cccccc',
+                borderMid: '#888888',
+                textMain: '#080808',
+                textMuted: '#3d3d3d',
+                textDim: '#6e6e6e',
+                accent: '#000000',
+                accentContrast: '#ffffff',
+                accentGlow: 'rgba(0, 0, 0, 0.16)',
+                crtBg: '#ffffff',
+                crtFg: '#000000',
+                crtSecondary: '#333333',
+                crtNet: '#737373',
+                crtVignette: 'rgba(0, 0, 0, 0.08)',
+                overlayBg: 'rgba(255, 255, 255, 0.84)',
+                modalBg: 'rgba(248, 248, 248, 0.97)',
+                hudBg: 'rgba(255, 255, 255, 0.78)',
+                pauseBtnBg: 'rgba(255, 255, 255, 0.72)',
+                pauseBtnBorder: 'rgba(0, 0, 0, 0.38)'
+            }
+        };
+
+        const DEFAULT_SETTINGS = {
+            matchType: '1p',
+            aiDifficulty: 'classic',
+            winScore: 11,
+            gameMode: 'classic',
+            visualStyle: 'default',
+            defaultTrail: 'subtle',
+            defaultRails: true,
+            defaultRecoil: true,
+            defaultReticle: true,
+            fancyGlow: 'medium',
+            fancyParticles: 'normal',
+            fancyTrail: 'standard',
+            fancyShockwaves: true,
+            borderPreset: 'black',
+            customBorderDataUrl: '',
+            customBorderName: '',
+            customBorderFit: 'cover',
+            theme: 'classic',
+            customThemeBg: '#090d16',
+            customThemeFg: '#00ffcc',
+            scanlines: true,
+            showFps: true,
+            screenShake: false,
+            soundEnabled: true,
+            dopamineMode: false,
+            fancierMode: false,
+            clutchSlowMo: false
+        };
+
+        /**
+         * Pure Web Audio Synthesizer for 1972 Discrete Arcade Tones
+         */
+        class RetroSoundEngine {
+            constructor() {
+                this.ctx = null;
+                this.enabled = true;
+            }
+
+            ensureContext() {
+                if (!this.enabled) return null;
+                if (!this.ctx) {
+                    const AudioCtx = window.AudioContext || window.webkitAudioContext;
+                    if (AudioCtx) {
+                        this.ctx = new AudioCtx();
+                    }
+                }
+                if (this.ctx && this.ctx.state === 'suspended') {
+                    this.ctx.resume().catch(() => {});
+                }
+                return this.ctx;
+            }
+
+            playTone(freq, duration, volume = 0.14, type = 'square') {
+                const ctx = this.ensureContext();
+                if (!ctx) return;
+                try {
+                    const now = ctx.currentTime;
+                    const osc = ctx.createOscillator();
+                    const gain = ctx.createGain();
+                    osc.type = type;
+                    osc.frequency.setValueAtTime(freq, now);
+
+                    gain.gain.setValueAtTime(volume, now);
+                    gain.gain.exponentialRampToValueAtTime(0.001, now + duration);
+
+                    osc.connect(gain);
+                    gain.connect(ctx.destination);
+                    osc.start(now);
+                    osc.stop(now + duration);
+                } catch (e) {
+                    // Ignore audio autoplay blocks before user gesture
+                }
+            }
+
+            paddleHit(combo = 0) {
+                const pitchBoost = Math.min(580, combo * 34);
+                this.playTone(460 + pitchBoost, 0.065, 0.15, 'square');
+                if (combo >= 2) {
+                    setTimeout(() => this.playTone(690 + pitchBoost, 0.055, 0.1, 'triangle'), 28);
+                }
+                if (combo >= 4) {
+                    setTimeout(() => this.playTone(920 + pitchBoost, 0.065, 0.1, 'sawtooth'), 56);
+                }
+            }
+
+            dopamineFanfare() {
+                const notes = [523.25, 659.25, 783.99, 1046.5, 1318.5];
+                notes.forEach((freq, i) => {
+                    setTimeout(() => this.playTone(freq, 0.09, 0.12, 'square'), i * 42);
+                });
+            }
+
+            wallBounce() {
+                this.playTone(230, 0.055, 0.12, 'square');
+            }
+
+            scoreBuzz() {
+                this.playTone(115, 0.34, 0.18, 'square');
+            }
+
+            bumperPing() {
+                this.playTone(680, 0.06, 0.13, 'square');
+                setTimeout(() => this.playTone(920, 0.07, 0.11, 'square'), 45);
+            }
+
+            spawnChime() {
+                this.playTone(580, 0.07, 0.11, 'triangle');
+            }
+
+            menuHover() {
+                const now = performance.now();
+                if (this._lastHover && now - this._lastHover < 45) return;
+                this._lastHover = now;
+                this.playTone(620, 0.025, 0.045, 'square');
+            }
+
+            menuClick() {
+                this.playTone(520, 0.045, 0.11, 'square');
+                setTimeout(() => this.playTone(780, 0.05, 0.09, 'square'), 28);
+            }
+
+            menuOpen() {
+                this.playTone(390, 0.05, 0.1, 'square');
+                setTimeout(() => this.playTone(585, 0.06, 0.1, 'square'), 38);
+            }
+
+            menuClose() {
+                this.playTone(540, 0.05, 0.1, 'square');
+                setTimeout(() => this.playTone(360, 0.06, 0.1, 'square'), 38);
+            }
+
+            menuToggle(isOn) {
+                if (isOn) {
+                    this.playTone(480, 0.045, 0.1, 'square');
+                    setTimeout(() => this.playTone(720, 0.055, 0.1, 'square'), 32);
+                } else {
+                    this.playTone(520, 0.045, 0.1, 'square');
+                    setTimeout(() => this.playTone(340, 0.055, 0.1, 'square'), 32);
+                }
+            }
+        }
+
+        /**
+         * Main Pong Arcade Engine
+         */
+        class PongGame {
+            constructor() {
+                this.canvas = document.getElementById('pong-canvas');
+                this.ctx = this.canvas.getContext('2d');
+                this.sound = new RetroSoundEngine();
+
+                this.settings = this.loadSettings();
+                this.sound.enabled = this.settings.soundEnabled;
+
+                // State machine: 'TITLE', 'SERVE_DELAY', 'PLAYING', 'PAUSED', 'GAMEOVER'
+                this.state = 'TITLE';
+                this.previousStateBeforeSettings = 'TITLE';
+                this.activeSettingsTab = 'style';
+
+                // Court dimensions
+                this.virtualWidth = VIRTUAL_WIDTH;
+                this.virtualHeight = VIRTUAL_HEIGHT;
+
+                // Match state
+                this.scores = { left: 0, right: 0 };
+                this.scoreFlash = { left: 0, right: 0 };
+                this.rallyHits = 0;
+                this.serveTimer = 0;
+                this.nextServeDir = 1;
+                this.gravityAngle = 0;
+                this.shakeTimer = 0;
+                this.shakeMagnitude = 0;
+                this.hitStopTimer = 0;
+                this.dopamineFlash = 0;
+                this.slowMoFactor = 1;
+
+                // Entities
+                this.leftPaddle = {
+                    x: PADDLE_MARGIN,
+                    y: VIRTUAL_HEIGHT / 2 - DEFAULT_PADDLE_HEIGHT / 2,
+                    width: PADDLE_WIDTH,
+                    height: DEFAULT_PADDLE_HEIGHT,
+                    vy: 0,
+                    hitFlash: 0,
+                    aiTargetY: VIRTUAL_HEIGHT / 2,
+                    aiTimer: 0
+                };
+
+                this.rightPaddle = {
+                    x: VIRTUAL_WIDTH - PADDLE_MARGIN - PADDLE_WIDTH,
+                    y: VIRTUAL_HEIGHT / 2 - DEFAULT_PADDLE_HEIGHT / 2,
+                    width: PADDLE_WIDTH,
+                    height: DEFAULT_PADDLE_HEIGHT,
+                    vy: 0,
+                    hitFlash: 0,
+                    aiTargetY: VIRTUAL_HEIGHT / 2,
+                    aiTimer: 0
+                };
+
+                this.balls = [];
+                this.bumpers = [];
+                this.particles = [];
+                this.shockwaves = [];
+                this.floatingTexts = [];
+                this.confetti = [];
+
+                // Input state
+                this.keys = new Set();
+                this.mouseTargetY = null;
+                this.activeTouches = new Map();
+
+                // Timing & FPS
+                this.lastTimestamp = 0;
+                this.fpsFrames = 0;
+                this.fpsLastCheck = performance.now();
+                this.currentFps = 60;
+
+                this.initUI();
+                this.applyAllSettings();
+                this.resizeCanvas();
+                this.setupAttractDemo();
+                this.bindEvents();
+            }
+
+            loadSettings() {
+                try {
+                    const raw = localStorage.getItem('pong1972_settings_v2');
+                    if (raw) {
+                        const parsed = JSON.parse(raw);
+                        if (!parsed.visualStyle && typeof parsed.fancyMode === 'boolean') {
+                            parsed.visualStyle = parsed.fancyMode ? 'fancy' : 'default';
+                        }
+                        return { ...DEFAULT_SETTINGS, ...parsed };
+                    }
+                } catch (e) {
+                    // Fallback to defaults if storage unavailable
+                }
+                return { ...DEFAULT_SETTINGS };
+            }
+
+            saveSettings() {
+                try {
+                    localStorage.setItem('pong1972_settings_v2', JSON.stringify(this.settings));
+                } catch (e) {
+                    // Ignore quota errors on large custom images
+                }
+            }
+
+            initUI() {
+                // Build Game Mode Cards
+                const modeGrid = document.getElementById('game-modes-grid');
+                modeGrid.innerHTML = '';
+                GAME_MODES.forEach((mode) => {
+                    const btn = document.createElement('button');
+                    btn.className = 'mode-card-btn text-left p-3 rounded-xl border transition-all cursor-pointer';
+                    btn.dataset.mode = mode.id;
+                    btn.innerHTML = `
+                        <div class="font-arcade text-[10px] mb-1.5">${mode.name}</div>
+                        <div class="text-xs sm:text-sm leading-snug opacity-80">${mode.desc}</div>
+                    `;
+                    btn.addEventListener('click', () => {
+                        this.settings.gameMode = mode.id;
+                        this.saveSettings();
+                        this.syncSettingsUI();
+                        this.updateStatusStrings();
+                        if (this.state === 'TITLE') {
+                            this.setupAttractDemo();
+                        } else {
+                            this.startNewMatch(true);
+                        }
+                    });
+                    modeGrid.appendChild(btn);
+                });
+
+                // Build Border Preset Cards
+                const borderGrid = document.getElementById('border-presets-grid');
+                borderGrid.innerHTML = '';
+                BORDER_PRESETS.forEach((preset) => {
+                    const btn = document.createElement('button');
+                    btn.className = 'border-card-btn p-2.5 rounded-xl border flex flex-col items-center gap-2 cursor-pointer transition-all';
+                    btn.dataset.border = preset.id;
+                    btn.innerHTML = `
+                        <div class="w-full h-9 rounded-md border" style="background: ${preset.swatch}; border-color: var(--border-mid);"></div>
+                        <span class="font-arcade text-[9px] text-center leading-tight">${preset.name}</span>
+                    `;
+                    btn.addEventListener('click', () => {
+                        this.settings.borderPreset = preset.id;
+                        this.settings.customBorderDataUrl = '';
+                        this.settings.customBorderName = '';
+                        this.saveSettings();
+                        this.applyBorderSettings();
+                        this.syncSettingsUI();
+                    });
+                    borderGrid.appendChild(btn);
+                });
+
+                // Build Theme Swatch Cards
+                const themeGrid = document.getElementById('themes-grid');
+                themeGrid.innerHTML = '';
+                Object.entries(THEMES).forEach(([key, t]) => {
+                    const btn = document.createElement('button');
+                    btn.className = 'theme-card-btn p-2.5 rounded-xl border flex flex-col gap-2 cursor-pointer transition-all';
+                    btn.dataset.theme = key;
+                    btn.style.backgroundColor = t.crtBg;
+                    btn.style.color = t.crtFg;
+                    btn.style.borderColor = t.borderMid;
+                    btn.innerHTML = `
+                        <div class="w-full h-8 rounded flex items-center justify-between px-3 border"
+                             style="background: ${t.crtBg}; border-color: ${t.crtNet};">
+                            <span class="inline-block w-1.5 h-5" style="background: ${t.crtFg};"></span>
+                            <span class="inline-block w-2 h-2" style="background: ${t.crtFg};"></span>
+                            <span class="inline-block w-1.5 h-5" style="background: ${t.crtFg};"></span>
+                        </div>
+                        <span class="font-arcade text-[9px] text-center tracking-tight">${t.name}</span>
+                    `;
+                    btn.addEventListener('click', () => {
+                        this.settings.theme = key;
+                        this.saveSettings();
+                        this.applyTheme();
+                        this.syncSettingsUI();
+                    });
+                    themeGrid.appendChild(btn);
+                });
+
+                // Add Custom Theme Card spanning the entire bottom row
+                const customBtn = document.createElement('button');
+                customBtn.className = 'theme-card-btn col-span-2 sm:col-span-3 p-3 rounded-xl border flex flex-col gap-2 cursor-pointer transition-all';
+                customBtn.dataset.theme = 'custom';
+                customBtn.id = 'custom-theme-swatch-card';
+                customBtn.innerHTML = `
+                    <div id="custom-swatch-preview" class="w-full h-9 rounded flex items-center justify-between px-6 border">
+                        <span id="custom-swatch-p1" class="inline-block w-2 h-5"></span>
+                        <span id="custom-swatch-ball" class="inline-block w-2.5 h-2.5"></span>
+                        <span id="custom-swatch-p2" class="inline-block w-2 h-5"></span>
+                    </div>
+                    <span class="font-arcade text-[9px] text-center tracking-wider">CUSTOM THEME</span>
+                `;
+                customBtn.addEventListener('click', () => {
+                    this.settings.theme = 'custom';
+                    this.saveSettings();
+                    this.applyTheme();
+                    this.syncSettingsUI();
+                });
+                themeGrid.appendChild(customBtn);
+            }
+            buildCustomThemeObject() {
+                const bg = this.settings.customThemeBg || '#090d16';
+                const fg = this.settings.customThemeFg || '#00ffcc';
+
+                const hexToRgb = (hex) => {
+                    const clean = hex.replace('#', '');
+                    const num = parseInt(clean.length === 3 ? clean.split('').map(c => c + c).join('') : clean, 16);
+                    return { r: (num >> 16) & 255, g: (num >> 8) & 255, b: num & 255 };
+                };
+                const mix = (c1, c2, ratio) => {
+                    const r = Math.round(c1.r * (1 - ratio) + c2.r * ratio);
+                    const g = Math.round(c1.g * (1 - ratio) + c2.g * ratio);
+                    const b = Math.round(c1.b * (1 - ratio) + c2.b * ratio);
+                    return `rgb(${r}, ${g}, ${b})`;
+                };
+
+                const bgRgb = hexToRgb(bg);
+                const fgRgb = hexToRgb(fg);
+                const bgLum = (0.299 * bgRgb.r + 0.587 * bgRgb.g + 0.114 * bgRgb.b) / 255;
+                const fgLum = (0.299 * fgRgb.r + 0.587 * fgRgb.g + 0.114 * fgRgb.b) / 255;
+
+                return {
+                    name: 'CUSTOM',
+                    bgOuter: mix(bgRgb, { r: 0, g: 0, b: 0 }, 0.25),
+                    bgPanel: mix(bgRgb, fgRgb, 0.08),
+                    bgCard: mix(bgRgb, fgRgb, 0.14),
+                    borderDim: mix(bgRgb, fgRgb, 0.28),
+                    borderMid: mix(bgRgb, fgRgb, 0.48),
+                    textMain: fg,
+                    textMuted: mix(fgRgb, bgRgb, 0.28),
+                    textDim: mix(fgRgb, bgRgb, 0.48),
+                    accent: fg,
+                    accentContrast: fgLum > 0.55 ? '#080808' : '#ffffff',
+                    accentGlow: `rgba(${fgRgb.r}, ${fgRgb.g}, ${fgRgb.b}, 0.35)`,
+                    crtBg: bg,
+                    crtFg: fg,
+                    crtSecondary: mix(fgRgb, bgRgb, 0.2),
+                    crtNet: mix(bgRgb, fgRgb, 0.42),
+                    crtVignette: bgLum > 0.6 ? 'rgba(0, 0, 0, 0.1)' : 'rgba(0, 0, 0, 0.54)',
+                    overlayBg: `rgba(${bgRgb.r}, ${bgRgb.g}, ${bgRgb.b}, 0.85)`,
+                    modalBg: `rgba(${bgRgb.r}, ${bgRgb.g}, ${bgRgb.b}, 0.96)`,
+                    hudBg: `rgba(${bgRgb.r}, ${bgRgb.g}, ${bgRgb.b}, 0.68)`,
+                    pauseBtnBg: `rgba(${bgRgb.r}, ${bgRgb.g}, ${bgRgb.b}, 0.52)`,
+                    pauseBtnBorder: `rgba(${fgRgb.r}, ${fgRgb.g}, ${fgRgb.b}, 0.38)`
+                };
+            }
+
+            getActiveTheme() {
+                if (this.settings.theme === 'custom') {
+                    return this.buildCustomThemeObject();
+                }
+                return THEMES[this.settings.theme] || THEMES.classic;
+            }
+
+            applyTheme() {
+                const t = this.getActiveTheme();
+                const root = document.documentElement.style;
+                root.setProperty('--bg-outer', t.bgOuter);
+                root.setProperty('--bg-panel', t.bgPanel);
+                root.setProperty('--bg-card', t.bgCard);
+                root.setProperty('--border-dim', t.borderDim);
+                root.setProperty('--border-mid', t.borderMid);
+                root.setProperty('--text-main', t.textMain);
+                root.setProperty('--text-muted', t.textMuted);
+                root.setProperty('--text-dim', t.textDim);
+                root.setProperty('--accent', t.accent);
+                root.setProperty('--accent-contrast', t.accentContrast);
+                root.setProperty('--accent-glow', t.accentGlow);
+                root.setProperty('--crt-bg', t.crtBg);
+                root.setProperty('--crt-fg', t.crtFg);
+                root.setProperty('--crt-net', t.crtNet);
+                root.setProperty('--crt-vignette', t.crtVignette);
+                root.setProperty('--overlay-bg', t.overlayBg);
+                root.setProperty('--modal-bg', t.modalBg);
+                root.setProperty('--hud-bg', t.hudBg);
+                root.setProperty('--pause-btn-bg', t.pauseBtnBg);
+                root.setProperty('--pause-btn-border', t.pauseBtnBorder);
+            }
+
+            applyBorderSettings() {
+                const backdrop = document.getElementById('stage-backdrop');
+                BORDER_PRESETS.forEach((p) => backdrop.classList.remove(`border-${p.id}`));
+
+                if (this.settings.customBorderDataUrl) {
+                    backdrop.style.backgroundImage = `url("${this.settings.customBorderDataUrl}")`;
+                    backdrop.style.backgroundPosition = 'center';
+                    if (this.settings.customBorderFit === 'repeat') {
+                        backdrop.style.backgroundSize = 'auto';
+                        backdrop.style.backgroundRepeat = 'repeat';
+                    } else if (this.settings.customBorderFit === 'contain') {
+                        backdrop.style.backgroundSize = 'contain';
+                        backdrop.style.backgroundRepeat = 'no-repeat';
+                    } else {
+                        backdrop.style.backgroundSize = 'cover';
+                        backdrop.style.backgroundRepeat = 'no-repeat';
+                    }
+                } else {
+                    backdrop.style.backgroundImage = '';
+                    backdrop.style.backgroundSize = '';
+                    backdrop.style.backgroundRepeat = '';
+                    backdrop.style.backgroundPosition = '';
+                    backdrop.classList.add(`border-${this.settings.borderPreset || 'black'}`);
+                }
+            }
+
+            applyAVSettings() {
+                const scanlinesEl = document.getElementById('crt-scanlines');
+                scanlinesEl.classList.toggle('hidden', !this.settings.scanlines);
+
+                const inGame = this.state === 'PLAYING' || this.state === 'SERVE_DELAY' || this.state === 'PAUSED';
+                const hudEl = document.getElementById('hud-telemetry');
+                hudEl.classList.toggle('hidden', !this.settings.showFps || !inGame);
+                this.updateTelemetryHUD();
+
+                this.sound.enabled = this.settings.soundEnabled;
+            }
+
+            applyExtraSettings() {
+                document.body.classList.toggle('fancier-font', Boolean(this.settings.fancierMode));
+                if (!this.settings.dopamineMode) {
+                    this.dopamineFlash = 0;
+                    this.floatingTexts = [];
+                    this.confetti = [];
+                }
+            }
+
+            applyAllSettings() {
+                this.applyTheme();
+                this.applyBorderSettings();
+                this.applyAVSettings();
+                this.applyExtraSettings();
+                this.syncSettingsUI();
+                this.updateStatusStrings();
+            }
+
+            updateTelemetryHUD() {
+                const inGame = this.state === 'PLAYING' || this.state === 'SERVE_DELAY' || this.state === 'PAUSED';
+                if (!this.settings.showFps || !inGame) return;
+                const hudEl = document.getElementById('hud-telemetry');
+                if (hudEl) {
+                    hudEl.textContent = `${this.currentFps} FPS • RALLY ${this.rallyHits}`;
+                }
+            }
+
+            syncSettingsUI() {
+                // Pill options (matchType, aiDifficulty, winScore, defaultTrail, fancyGlow, fancyParticles, fancyTrail)
+                document.querySelectorAll('.pill-option[data-setting]').forEach((btn) => {
+                    const key = btn.dataset.setting;
+                    const val = btn.dataset.value;
+                    const active = String(this.settings[key]) === String(val);
+                    btn.classList.toggle('active', active);
+                });
+
+                // Game mode cards
+                document.querySelectorAll('.mode-card-btn').forEach((btn) => {
+                    const isActive = btn.dataset.mode === this.settings.gameMode;
+                    btn.style.backgroundColor = isActive ? 'var(--accent)' : 'var(--bg-card)';
+                    btn.style.color = isActive ? 'var(--accent-contrast)' : 'var(--text-main)';
+                    btn.style.borderColor = isActive ? 'var(--accent)' : 'var(--border-dim)';
+                });
+
+                // Style presentation cards & sub-option panels
+                document.querySelectorAll('.style-card-btn').forEach((btn) => {
+                    const isActive = btn.dataset.style === this.settings.visualStyle;
+                    btn.style.backgroundColor = isActive ? 'var(--accent)' : 'var(--bg-card)';
+                    btn.style.color = isActive ? 'var(--accent-contrast)' : 'var(--text-main)';
+                    btn.style.borderColor = isActive ? 'var(--accent)' : 'var(--border-dim)';
+                });
+
+                document.getElementById('style-options-arcade').classList.toggle('hidden', this.settings.visualStyle !== 'arcade');
+                document.getElementById('style-options-default').classList.toggle('hidden', this.settings.visualStyle !== 'default');
+                document.getElementById('style-options-fancy').classList.toggle('hidden', this.settings.visualStyle !== 'fancy');
+
+                this.setToggleBtnState('toggle-default-rails-btn', this.settings.defaultRails);
+                this.setToggleBtnState('toggle-default-recoil-btn', this.settings.defaultRecoil);
+                this.setToggleBtnState('toggle-default-reticle-btn', this.settings.defaultReticle);
+                this.setToggleBtnState('toggle-fancy-shockwaves-btn', this.settings.fancyShockwaves);
+
+                // Border cards
+                document.querySelectorAll('.border-card-btn').forEach((btn) => {
+                    const isActive = !this.settings.customBorderDataUrl && btn.dataset.border === this.settings.borderPreset;
+                    btn.style.backgroundColor = isActive ? 'var(--accent)' : 'var(--bg-card)';
+                    btn.style.color = isActive ? 'var(--accent-contrast)' : 'var(--text-main)';
+                    btn.style.borderColor = isActive ? 'var(--accent)' : 'var(--border-dim)';
+                });
+
+                const customCtrl = document.getElementById('custom-border-controls');
+                if (this.settings.customBorderDataUrl) {
+                    customCtrl.classList.remove('hidden');
+                    document.getElementById('custom-border-name').textContent = this.settings.customBorderName || 'Custom Border';
+                } else {
+                    customCtrl.classList.add('hidden');
+                }
+
+                document.querySelectorAll('.gs-fit-btn').forEach((btn) => {
+                    btn.classList.toggle('active', btn.dataset.fit === this.settings.customBorderFit);
+                });
+
+                // Theme cards
+                document.querySelectorAll('.theme-card-btn').forEach((btn) => {
+                    const isActive = btn.dataset.theme === this.settings.theme;
+                    btn.style.outline = isActive ? '3px solid var(--accent)' : 'none';
+                    btn.style.outlineOffset = '2px';
+                });
+
+                // Custom Theme Inputs & Swatch Preview
+                const bgHex = (this.settings.customThemeBg || '#090d16').toUpperCase();
+                const fgHex = (this.settings.customThemeFg || '#00ffcc').toUpperCase();
+                const bgInput = document.getElementById('custom-theme-bg-input');
+                const fgInput = document.getElementById('custom-theme-fg-input');
+                if (bgInput) bgInput.value = this.settings.customThemeBg || '#090d16';
+                if (fgInput) fgInput.value = this.settings.customThemeFg || '#00ffcc';
+                const bgHexEl = document.getElementById('custom-bg-hex');
+                const fgHexEl = document.getElementById('custom-fg-hex');
+                if (bgHexEl) bgHexEl.textContent = bgHex;
+                if (fgHexEl) fgHexEl.textContent = fgHex;
+
+                const customCard = document.getElementById('custom-theme-swatch-card');
+                if (customCard) {
+                    customCard.style.backgroundColor = bgHex;
+                    customCard.style.color = fgHex;
+                    customCard.style.borderColor = fgHex;
+                    const prev = document.getElementById('custom-swatch-preview');
+                    if (prev) {
+                        prev.style.backgroundColor = bgHex;
+                        prev.style.borderColor = fgHex;
+                    }
+                    ['custom-swatch-p1', 'custom-swatch-ball', 'custom-swatch-p2'].forEach((id) => {
+                        const el = document.getElementById(id);
+                        if (el) el.style.backgroundColor = fgHex;
+                    });
+                }
+                const activateCustomBtn = document.getElementById('activate-custom-theme-btn');
+                if (activateCustomBtn) {
+                    activateCustomBtn.classList.toggle('active', this.settings.theme === 'custom');
+                }
+
+                // AV & Extras Toggles
+                this.setToggleBtnState('toggle-scanlines-btn', this.settings.scanlines);
+                this.setToggleBtnState('toggle-fps-btn', this.settings.showFps);
+                this.setToggleBtnState('toggle-shake-btn', this.settings.screenShake);
+                this.setToggleBtnState('toggle-sound-btn', this.settings.soundEnabled);
+                this.setToggleBtnState('toggle-dopamine-btn', this.settings.dopamineMode);
+                this.setToggleBtnState('toggle-fancier-btn', this.settings.fancierMode);
+                this.setToggleBtnState('toggle-slowmo-btn', this.settings.clutchSlowMo);
+            }
+
+            setToggleBtnState(id, isOn) {
+                const el = document.getElementById(id);
+                if (!el) return;
+                el.textContent = isOn ? 'ON' : 'OFF';
+                el.classList.toggle('active', isOn);
+            }
+
+            updateStatusStrings() {
+                const matchLabels = {
+                    '1p': '1P VS AI',
+                    '2p': '2P LOCAL',
+                    'aivai': 'AI VS AI'
+                };
+                const modeObj = GAME_MODES.find((m) => m.id === this.settings.gameMode) || GAME_MODES[0];
+                const matchStr = matchLabels[this.settings.matchType] || '1P VS AI';
+
+                const titleStatus = document.getElementById('title-status-line');
+                if (titleStatus) {
+                    titleStatus.textContent = `${matchStr} • ${modeObj.name} • FIRST TO ${this.settings.winScore}`;
+                }
+
+                const pauseLabel = document.getElementById('pause-mode-label');
+                if (pauseLabel) {
+                    pauseLabel.textContent = `${matchStr} • ${modeObj.name}`;
+                }
+            }
+
+            switchSettingsTab(tabId) {
+                this.activeSettingsTab = tabId;
+                document.querySelectorAll('.tab-btn').forEach((btn) => {
+                    btn.classList.toggle('active', btn.dataset.tab === tabId);
+                });
+                ['style', 'borders', 'themes', 'av', 'extras'].forEach((id) => {
+                    const panel = document.getElementById(`tab-panel-${id}`);
+                    if (panel) panel.classList.toggle('hidden', id !== tabId);
+                });
+            }
+
+            openSettingsModal(initialTab = null) {
+                this.previousStateBeforeSettings = this.state;
+                if (this.state === 'PLAYING' || this.state === 'SERVE_DELAY') {
+                    this.state = 'PAUSED';
+                }
+                if (initialTab) {
+                    this.switchSettingsTab(initialTab);
+                }
+                this.syncSettingsUI();
+                document.getElementById('settings-modal').classList.remove('hidden');
+            }
+
+            closeSettingsModal() {
+                document.getElementById('settings-modal').classList.add('hidden');
+                if (this.previousStateBeforeSettings === 'PLAYING' || this.previousStateBeforeSettings === 'SERVE_DELAY') {
+                    this.state = 'PAUSED';
+                    this.showOverlay('pause-overlay');
+                }
+            }
+
+            openGameOptionsModal() {
+                this.syncSettingsUI();
+                document.getElementById('game-options-modal').classList.remove('hidden');
+            }
+
+            closeGameOptionsModal() {
+                document.getElementById('game-options-modal').classList.add('hidden');
+            }
+
+            showOverlay(overlayId) {
+                ['title-overlay', 'pause-overlay', 'gameover-overlay'].forEach((id) => {
+                    document.getElementById(id).classList.toggle('hidden', id !== overlayId);
+                });
+                const pauseBtn = document.getElementById('pause-icon-btn');
+                pauseBtn.classList.toggle('hidden', overlayId !== null);
+                this.applyAVSettings();
+            }
+
+            replayTitleAnimations() {
+                const hero = document.getElementById('title-hero-block');
+                const actions = document.getElementById('title-actions-block');
+                const prompt = document.getElementById('title-status-line');
+                [hero, actions, prompt].forEach((el) => {
+                    if (!el) return;
+                    el.style.animation = 'none';
+                    void el.offsetHeight;
+                    el.style.animation = '';
+                });
+            }
+
+            setupAttractDemo() {
+                this.state = 'TITLE';
+                this.scores = { left: 0, right: 0 };
+                this.rallyHits = 0;
+                this.particles = [];
+                this.shockwaves = [];
+                this.floatingTexts = [];
+                this.confetti = [];
+                this.resetPaddles();
+                this.setupBumpers();
+                this.balls = [this.createBall(Math.random() < 0.5 ? 1 : -1)];
+                this.showOverlay('title-overlay');
+                this.replayTitleAnimations();
+            }
+
+            startNewMatch(autoResume = false) {
+                this.sound.ensureContext();
+                this.scores = { left: 0, right: 0 };
+                this.scoreFlash = { left: 0, right: 0 };
+                this.rallyHits = 0;
+                this.particles = [];
+                this.shockwaves = [];
+                this.floatingTexts = [];
+                this.confetti = [];
+                this.dopamineFlash = 0;
+                this.slowMoFactor = 1;
+                this.hitStopTimer = 0;
+                this.resetPaddles();
+                this.setupBumpers();
+                this.nextServeDir = Math.random() < 0.5 ? 1 : -1;
+                this.prepareServe(this.nextServeDir);
+
+                if (autoResume) {
+                    this.state = 'SERVE_DELAY';
+                    this.showOverlay(null);
+                } else {
+                    this.state = 'SERVE_DELAY';
+                    this.showOverlay(null);
+                }
+                this.updateStatusStrings();
+            }
+
+            resetPaddles() {
+                this.leftPaddle.height = DEFAULT_PADDLE_HEIGHT;
+                this.leftPaddle.y = this.virtualHeight / 2 - this.leftPaddle.height / 2;
+                this.leftPaddle.vy = 0;
+                this.leftPaddle.hitFlash = 0;
+
+                this.rightPaddle.height = DEFAULT_PADDLE_HEIGHT;
+                this.rightPaddle.y = this.virtualHeight / 2 - this.rightPaddle.height / 2;
+                this.rightPaddle.vy = 0;
+                this.rightPaddle.hitFlash = 0;
+            }
+
+            setupBumpers() {
+                this.bumpers = [];
+                if (this.settings.gameMode === 'bumper' || this.settings.gameMode === 'extreme') {
+                    const cx = this.virtualWidth / 2;
+                    const cy = this.virtualHeight / 2;
+                    const isExtreme = this.settings.gameMode === 'extreme';
+                    this.bumpers = isExtreme
+                        ? [
+                            { x: cx, y: cy - 155, radius: 22, pulse: 0 },
+                            { x: cx, y: cy + 155, radius: 22, pulse: 0 }
+                        ]
+                        : [
+                            { x: cx, y: cy - 125, radius: 24, pulse: 0 },
+                            { x: cx, y: cy + 125, radius: 24, pulse: 0 },
+                            { x: cx, y: cy, radius: 20, pulse: 0 }
+                        ];
+                }
+            }
+
+            createBall(dirX) {
+                const isExtreme = this.settings.gameMode === 'extreme';
+                const isSpeed = this.settings.gameMode === 'speed' || isExtreme;
+                const speed = isSpeed ? BASE_BALL_SPEED * (isExtreme ? 1.28 : 1.38) : BASE_BALL_SPEED;
+                const maxAngle = Math.PI / 5;
+                const angle = (Math.random() * 2 - 1) * maxAngle;
+
+                let spawnY = this.virtualHeight / 2 + (Math.random() * 140 - 70);
+                // Offset vertically in Gravity Well / Extreme mode so serves arc around the singularity
+                if (this.settings.gameMode === 'gravity' || isExtreme) {
+                    spawnY = Math.random() < 0.5 ? this.virtualHeight * 0.24 : this.virtualHeight * 0.76;
+                }
+
+                return {
+                    x: this.virtualWidth / 2,
+                    y: spawnY,
+                    vx: Math.cos(angle) * speed * dirX,
+                    vy: Math.sin(angle) * speed,
+                    size: BALL_SIZE,
+                    trail: [],
+                    revealTimer: 1.0,
+                    wellTrapTimer: 0
+                };
+            }
+
+            prepareServe(dirX) {
+                this.rallyHits = 0;
+                this.updateTelemetryHUD();
+                this.serveTimer = 0.78;
+                this.balls = [this.createBall(dirX)];
+                this.state = 'SERVE_DELAY';
+            }
+
+            togglePause() {
+                if (this.state === 'PLAYING' || this.state === 'SERVE_DELAY') {
+                    this.state = 'PAUSED';
+                    this.updateStatusStrings();
+                    this.showOverlay('pause-overlay');
+                } else if (this.state === 'PAUSED') {
+                    this.state = this.serveTimer > 0 ? 'SERVE_DELAY' : 'PLAYING';
+                    this.showOverlay(null);
+                }
+            }
+
+            triggerShake(magnitude = 6, duration = 0.14) {
+                if (!this.settings.screenShake && !this.settings.dopamineMode) return;
+                this.shakeMagnitude = Math.max(this.shakeMagnitude, magnitude);
+                this.shakeTimer = Math.max(this.shakeTimer, duration);
+            }
+
+            spawnParticles(x, y, count = 12, speedScale = 1) {
+                if (this.settings.visualStyle !== 'fancy' || this.settings.fancyParticles === 'off') return;
+                const mult = this.settings.fancyParticles === 'heavy' ? 1.8 : 1;
+                const total = Math.round(count * mult);
+                for (let i = 0; i < total; i++) {
+                    const angle = Math.random() * Math.PI * 2;
+                    const speed = (90 + Math.random() * 240) * speedScale;
+                    this.particles.push({
+                        x,
+                        y,
+                        vx: Math.cos(angle) * speed,
+                        vy: Math.sin(angle) * speed,
+                        life: 0.28 + Math.random() * 0.25,
+                        maxLife: 0.53,
+                        size: 3 + Math.random() * 3
+                    });
+                }
+            }
+
+            spawnShockwave(x, y, maxRadius = 64) {
+                if (this.settings.visualStyle !== 'fancy' || !this.settings.fancyShockwaves) return;
+                this.shockwaves.push({
+                    x,
+                    y,
+                    radius: 6,
+                    maxRadius,
+                    life: 0.32,
+                    maxLife: 0.32
+                });
+            }
+
+            triggerDopamineEvent(x, y, type = 'hit') {
+                if (!this.settings.dopamineMode) return;
+
+                const neonColors = ['#ff3b3b', '#fde047', '#4ade80', '#38bdf8', '#f472b6', '#c084fc', '#fb923c'];
+                const pickColor = () => neonColors[Math.floor(Math.random() * neonColors.length)];
+
+                const hitPhrases = [
+                    'NICE!!', 'SO CLEAN!!', 'CRISP!!', 'ON FIRE!!',
+                    'ELECTRIC!!', 'UNSTOPPABLE!!', 'HYPER DRIVE!!', 'GODLIKE!!'
+                ];
+                const scorePhrases = [
+                    'KABOOM!!', 'MEGA POINT!!', 'DOMINATION!!', 'SENSATIONAL!!', 'JACKPOT!!'
+                ];
+
+                if (type === 'hit') {
+                    const phraseIdx = Math.min(hitPhrases.length - 1, Math.floor(this.rallyHits / 2));
+                    const label = this.rallyHits >= 2 ? `${hitPhrases[phraseIdx]} x${this.rallyHits}` : hitPhrases[0];
+                    // Bias X inward toward the 4:3 court interior so wide combo words span cleanly inside the 4:3 arena
+                    const inwardX = x * 0.45 + (this.virtualWidth / 2) * 0.55;
+                    this.floatingTexts.push({
+                        x: inwardX,
+                        y: Math.max(85, Math.min(this.virtualHeight - 85, y - 20)),
+                        vy: -76,
+                        text: label,
+                        color: pickColor(),
+                        life: 0.95,
+                        maxLife: 0.95,
+                        scale: Math.min(2.15, 1.25 + this.rallyHits * 0.08)
+                    });
+
+                    // Force shockwaves & sparks even if Fancy Mode is off
+                    this.shockwaves.push({
+                        x,
+                        y,
+                        radius: 8,
+                        maxRadius: Math.min(140, 68 + this.rallyHits * 7),
+                        life: 0.36,
+                        maxLife: 0.36,
+                        color: pickColor()
+                    });
+
+                    for (let i = 0; i < Math.min(28, 12 + this.rallyHits * 2); i++) {
+                        const ang = Math.random() * Math.PI * 2;
+                        const spd = 140 + Math.random() * 320;
+                        this.particles.push({
+                            x,
+                            y,
+                            vx: Math.cos(ang) * spd,
+                            vy: Math.sin(ang) * spd,
+                            life: 0.35 + Math.random() * 0.25,
+                            maxLife: 0.6,
+                            size: 4 + Math.random() * 4,
+                            color: pickColor()
+                        });
+                    }
+
+                    if (this.rallyHits >= 2) {
+                        this.hitStopTimer = Math.min(0.045, 0.018 + this.rallyHits * 0.003);
+                        this.dopamineFlash = Math.min(0.42, 0.16 + this.rallyHits * 0.025);
+                        this.triggerShake(Math.min(14, 6 + this.rallyHits), 0.16);
+                    }
+                    this.spawnConfetti(x, y, Math.min(48, 16 + this.rallyHits * 4));
+                } else if (type === 'score') {
+                    const phrase = scorePhrases[Math.floor(Math.random() * scorePhrases.length)];
+                    this.floatingTexts.push({
+                        x: this.virtualWidth / 2,
+                        y: this.virtualHeight / 2 - 44,
+                        vy: -52,
+                        text: phrase,
+                        color: pickColor(),
+                        life: 1.25,
+                        maxLife: 1.25,
+                        scale: 1.85
+                    });
+                    this.shockwaves.push({
+                        x,
+                        y,
+                        radius: 12,
+                        maxRadius: 190,
+                        life: 0.48,
+                        maxLife: 0.48,
+                        color: pickColor()
+                    });
+                    this.dopamineFlash = 0.48;
+                    this.hitStopTimer = 0.065;
+                    this.triggerShake(16, 0.32);
+                    this.sound.dopamineFanfare();
+                    this.spawnConfetti(x, y, 75);
+                    this.spawnConfetti(this.virtualWidth * 0.25, 40, 35);
+                    this.spawnConfetti(this.virtualWidth * 0.75, 40, 35);
+                }
+            }
+
+            spawnConfetti(x, y, count = 18) {
+                const palette = ['#ff3b3b', '#fde047', '#4ade80', '#38bdf8', '#f472b6', '#ffffff'];
+                for (let i = 0; i < count; i++) {
+                    const angle = Math.random() * Math.PI * 2;
+                    const speed = 130 + Math.random() * 320;
+                    this.confetti.push({
+                        x,
+                        y,
+                        vx: Math.cos(angle) * speed,
+                        vy: Math.sin(angle) * speed - 90,
+                        rot: Math.random() * Math.PI * 2,
+                        vrot: (Math.random() - 0.5) * 14,
+                        color: palette[i % palette.length],
+                        size: 5 + Math.random() * 5,
+                        life: 0.7 + Math.random() * 0.45,
+                        maxLife: 1.15
+                    });
+                }
+            }
+
+            shrinkPaddleSymmetrically(paddle, amount) {
+                const oldH = paddle.height;
+                const newH = Math.max(MIN_PADDLE_HEIGHT, oldH - amount);
+                const diff = oldH - newH;
+                paddle.height = newH;
+                paddle.y = Math.max(0, Math.min(this.virtualHeight - newH, paddle.y + diff / 2));
+            }
+
+            update(dt) {
+                // Screen shake & flash timers
+                if (this.shakeTimer > 0) {
+                    this.shakeTimer = Math.max(0, this.shakeTimer - dt);
+                    if (this.shakeTimer === 0) this.shakeMagnitude = 0;
+                }
+                if (this.dopamineFlash > 0) {
+                    this.dopamineFlash = Math.max(0, this.dopamineFlash - dt * 1.4);
+                }
+                if (this.scoreFlash.left > 0) this.scoreFlash.left = Math.max(0, this.scoreFlash.left - dt * 2.5);
+                if (this.scoreFlash.right > 0) this.scoreFlash.right = Math.max(0, this.scoreFlash.right - dt * 2.5);
+                if (this.leftPaddle.hitFlash > 0) this.leftPaddle.hitFlash = Math.max(0, this.leftPaddle.hitFlash - dt * 5);
+                if (this.rightPaddle.hitFlash > 0) this.rightPaddle.hitFlash = Math.max(0, this.rightPaddle.hitFlash - dt * 5);
+
+                // Gravity Well rotation angle
+                this.gravityAngle += dt * 2.4;
+
+                // Update particles, shockwaves, floating texts, confetti
+                this.updateVisualFX(dt);
+
+                if (this.state === 'PAUSED' || this.state === 'GAMEOVER') {
+                    return;
+                }
+
+                // Dopamine hit-stop freeze frames
+                if (this.hitStopTimer > 0) {
+                    this.hitStopTimer = Math.max(0, this.hitStopTimer - dt);
+                    return;
+                }
+
+                // Clutch Slow-Mo dilation check
+                let effectiveDt = dt;
+                if (this.settings.clutchSlowMo && this.state === 'PLAYING') {
+                    let nearFastThreat = false;
+                    for (const b of this.balls) {
+                        const speed = Math.hypot(b.vx, b.vy);
+                        if (speed >= BASE_BALL_SPEED * 1.15) {
+                            const distLeft = b.x - (this.leftPaddle.x + this.leftPaddle.width);
+                            const distRight = this.rightPaddle.x - b.x;
+                            if ((b.vx < 0 && distLeft > 0 && distLeft < 115) ||
+                                (b.vx > 0 && distRight > 0 && distRight < 115)) {
+                                nearFastThreat = true;
+                                break;
+                            }
+                        }
+                    }
+                    const targetFactor = nearFastThreat ? 0.42 : 1.0;
+                    this.slowMoFactor += (targetFactor - this.slowMoFactor) * Math.min(1, dt * 14);
+                    effectiveDt = dt * this.slowMoFactor;
+                } else {
+                    this.slowMoFactor = 1;
+                }
+
+                // Update paddles
+                this.updatePaddles(effectiveDt);
+
+                // Serve countdown
+                if (this.state === 'SERVE_DELAY') {
+                    this.serveTimer -= effectiveDt;
+                    if (this.serveTimer <= 0) {
+                        this.state = 'PLAYING';
+                    }
+                    return;
+                }
+
+                // Update balls (both TITLE attract demo and PLAYING)
+                this.updateBalls(effectiveDt);
+            }
+
+            updateVisualFX(dt) {
+                for (let i = this.particles.length - 1; i >= 0; i--) {
+                    const p = this.particles[i];
+                    p.x += p.vx * dt;
+                    p.y += p.vy * dt;
+                    p.life -= dt;
+                    if (p.life <= 0) this.particles.splice(i, 1);
+                }
+
+                for (let i = this.shockwaves.length - 1; i >= 0; i--) {
+                    const sw = this.shockwaves[i];
+                    sw.life -= dt;
+                    const progress = 1 - Math.max(0, sw.life / sw.maxLife);
+                    sw.radius = 6 + (sw.maxRadius - 6) * progress;
+                    if (sw.life <= 0) this.shockwaves.splice(i, 1);
+                }
+
+                for (let i = this.floatingTexts.length - 1; i >= 0; i--) {
+                    const ft = this.floatingTexts[i];
+                    ft.y += ft.vy * dt;
+                    ft.life -= dt;
+                    if (ft.life <= 0) this.floatingTexts.splice(i, 1);
+                }
+
+                for (let i = this.confetti.length - 1; i >= 0; i--) {
+                    const c = this.confetti[i];
+                    c.x += c.vx * dt;
+                    c.y += c.vy * dt;
+                    c.vy += 420 * dt;
+                    c.rot += c.vrot * dt;
+                    c.life -= dt;
+                    if (c.life <= 0) this.confetti.splice(i, 1);
+                }
+
+                for (const b of this.bumpers) {
+                    if (b.pulse > 0) b.pulse = Math.max(0, b.pulse - dt * 4);
+                }
+            }
+
+            updatePaddles(dt) {
+                const isSpeed = this.settings.gameMode === 'speed' || this.settings.gameMode === 'extreme';
+                const moveSpeed = isSpeed ? PADDLE_SPEED * 1.28 : PADDLE_SPEED;
+
+                const isLeftAI = this.state === 'TITLE' || this.settings.matchType === 'aivai';
+                const isRightAI = this.state === 'TITLE' || this.settings.matchType === '1p' || this.settings.matchType === 'aivai';
+
+                // Left Paddle Control
+                if (isLeftAI) {
+                    this.updateAIPaddle(this.leftPaddle, true, dt, moveSpeed);
+                } else {
+                    let moveDir = 0;
+                    if (this.keys.has('KeyW')) moveDir -= 1;
+                    if (this.keys.has('KeyS')) moveDir += 1;
+                    if (this.settings.matchType === '1p') {
+                        if (this.keys.has('ArrowUp')) moveDir -= 1;
+                        if (this.keys.has('ArrowDown')) moveDir += 1;
+                    }
+
+                    // Touch override for left side
+                    let leftTouchY = null;
+                    for (const t of this.activeTouches.values()) {
+                        if (t.side === 'left') leftTouchY = t.y;
+                    }
+
+                    if (leftTouchY !== null) {
+                        const targetY = leftTouchY - this.leftPaddle.height / 2;
+                        this.leftPaddle.y += (targetY - this.leftPaddle.y) * Math.min(1, dt * 24);
+                    } else if (moveDir !== 0) {
+                        this.mouseTargetY = null;
+                        this.leftPaddle.y += moveDir * moveSpeed * dt;
+                    } else if (this.mouseTargetY !== null && this.settings.matchType === '1p') {
+                        const targetY = this.mouseTargetY - this.leftPaddle.height / 2;
+                        this.leftPaddle.y += (targetY - this.leftPaddle.y) * Math.min(1, dt * 22);
+                    }
+                }
+
+                // Right Paddle Control
+                if (isRightAI) {
+                    this.updateAIPaddle(this.rightPaddle, false, dt, moveSpeed);
+                } else {
+                    let moveDir = 0;
+                    if (this.keys.has('ArrowUp')) moveDir -= 1;
+                    if (this.keys.has('ArrowDown')) moveDir += 1;
+
+                    let rightTouchY = null;
+                    for (const t of this.activeTouches.values()) {
+                        if (t.side === 'right') rightTouchY = t.y;
+                    }
+
+                    if (rightTouchY !== null) {
+                        const targetY = rightTouchY - this.rightPaddle.height / 2;
+                        this.rightPaddle.y += (targetY - this.rightPaddle.y) * Math.min(1, dt * 24);
+                    } else if (moveDir !== 0) {
+                        this.rightPaddle.y += moveDir * moveSpeed * dt;
+                    }
+                }
+
+                // Clamp paddles inside court
+                this.leftPaddle.y = Math.max(0, Math.min(this.virtualHeight - this.leftPaddle.height, this.leftPaddle.y));
+                this.rightPaddle.y = Math.max(0, Math.min(this.virtualHeight - this.rightPaddle.height, this.rightPaddle.y));
+            }
+
+            updateAIPaddle(paddle, isLeft, dt, baseSpeed) {
+                const diff = this.state === 'TITLE' ? 'classic' : this.settings.aiDifficulty;
+                const speedMult = diff === 'easy' ? 0.64 : diff === 'hard' ? 1.15 : 0.88;
+                const reactionInterval = diff === 'easy' ? 0.16 : diff === 'hard' ? 0.03 : 0.08;
+                const errorBand = diff === 'easy' ? 46 : diff === 'hard' ? 6 : 22;
+
+                paddle.aiTimer -= dt;
+                if (paddle.aiTimer <= 0) {
+                    paddle.aiTimer = reactionInterval;
+
+                    // Pick most threatening ball approaching this paddle
+                    let targetBall = null;
+                    let bestScore = Infinity;
+                    for (const b of this.balls) {
+                        const approaching = isLeft ? b.vx < 0 : b.vx > 0;
+                        const dist = Math.abs(b.x - paddle.x);
+                        const score = approaching ? dist : dist + 1200;
+                        if (score < bestScore) {
+                            bestScore = score;
+                            targetBall = b;
+                        }
+                    }
+
+                    if (targetBall) {
+                        const jitter = (Math.random() * 2 - 1) * errorBand;
+                        paddle.aiTargetY = targetBall.y + jitter;
+                    } else {
+                        paddle.aiTargetY = this.virtualHeight / 2;
+                    }
+                }
+
+                const paddleCenter = paddle.y + paddle.height / 2;
+                const delta = paddle.aiTargetY - paddleCenter;
+                const maxStep = baseSpeed * speedMult * dt;
+                if (Math.abs(delta) > 4) {
+                    paddle.y += Math.sign(delta) * Math.min(Math.abs(delta), maxStep);
+                }
+            }
+
+            updateBalls(dt) {
+                const isExtreme = this.settings.gameMode === 'extreme';
+                const isGravity = this.settings.gameMode === 'gravity' || isExtreme;
+                const hasBumpers = this.settings.gameMode === 'bumper' || isExtreme;
+                const cx = this.virtualWidth / 2;
+                const cy = this.virtualHeight / 2;
+
+                for (let idx = this.balls.length - 1; idx >= 0; idx--) {
+                    const b = this.balls[idx];
+
+                    // Record trail for Default/Fancy modes (never in Arcade Accurate)
+                    if (this.settings.visualStyle !== 'arcade') {
+                        b.trail.push({ x: b.x, y: b.y });
+                        const maxTrail = this.settings.visualStyle === 'fancy'
+                            ? (this.settings.fancyTrail === 'long' ? 20 : 12)
+                            : (this.settings.defaultTrail === 'long' ? 12 : 6);
+                        while (b.trail.length > maxTrail) {
+                            b.trail.shift();
+                        }
+                    } else if (b.trail.length > 0) {
+                        b.trail.length = 0;
+                    }
+
+                    // Invisible Ball reveal decay
+                    if (b.revealTimer > 0) {
+                        b.revealTimer = Math.max(0, b.revealTimer - dt * 1.8);
+                    }
+
+                    // Gravity Well singularity pull, swirl, slingshot, and anti-trap ejection
+                    if (isGravity) {
+                        const dx = cx - b.x;
+                        const dy = cy - b.y;
+                        const distSq = dx * dx + dy * dy;
+                        const dist = Math.sqrt(distSq);
+
+                        if (dist < 420 && dist > 1) {
+                            const softenedSq = Math.max(distSq, 2600);
+                            const accel = 25000000 / softenedSq;
+                            const nx = dx / dist;
+                            const ny = dy / dist;
+
+                            // Radial pull + tangential vortex swirl
+                            const swirl = accel * 0.34;
+                            b.vx += (nx * accel - ny * swirl) * dt;
+                            b.vy += (ny * accel + nx * swirl) * dt;
+
+                            // Close-pass slingshot boost
+                            if (dist < 64) {
+                                b.wellTrapTimer += dt;
+                                const speed = Math.hypot(b.vx, b.vy);
+                                const boosted = Math.min(MAX_BALL_SPEED, speed * (1 + 0.38 * dt));
+                                const ang = Math.atan2(b.vy, b.vx);
+                                b.vx = Math.cos(ang) * boosted;
+                                b.vy = Math.sin(ang) * boosted;
+                            } else {
+                                b.wellTrapTimer = Math.max(0, b.wellTrapTimer - dt * 2);
+                            }
+
+                            // Anti-trap orbital ejection if looping near center > 1.2s
+                            if (b.wellTrapTimer > 1.2) {
+                                const ejectDir = b.vx >= 0 ? 1 : -1;
+                                const ejectSpeed = Math.max(BASE_BALL_SPEED * 1.15, Math.hypot(b.vx, b.vy));
+                                const ejectAngle = (Math.random() * 0.6 - 0.3);
+                                b.vx = Math.cos(ejectAngle) * ejectSpeed * ejectDir;
+                                b.vy = Math.sin(ejectAngle) * ejectSpeed;
+                                b.wellTrapTimer = 0;
+                                b.revealTimer = 1.0;
+                            }
+                        }
+
+                        // Clamp total velocity
+                        const curSpeed = Math.hypot(b.vx, b.vy);
+                        if (curSpeed > MAX_BALL_SPEED) {
+                            b.vx = (b.vx / curSpeed) * MAX_BALL_SPEED;
+                            b.vy = (b.vy / curSpeed) * MAX_BALL_SPEED;
+                        }
+                    }
+
+                    // Sub-stepped movement to prevent high-speed tunneling
+                    const moveDist = Math.hypot(b.vx * dt, b.vy * dt);
+                    const steps = Math.max(1, Math.ceil(moveDist / 6));
+                    const subDt = dt / steps;
+                    let scoredSide = null;
+
+                    for (let s = 0; s < steps; s++) {
+                        b.x += b.vx * subDt;
+                        b.y += b.vy * subDt;
+
+                        const half = b.size / 2;
+
+                        // Top & Bottom Wall Collisions
+                        if (b.y - half <= 0) {
+                            b.y = half;
+                            b.vy = Math.abs(b.vy);
+                            b.revealTimer = 1.0;
+                            if (this.state === 'PLAYING') this.sound.wallBounce();
+                            this.spawnParticles(b.x, b.y - half, 6, 0.6);
+                        } else if (b.y + half >= this.virtualHeight) {
+                            b.y = this.virtualHeight - half;
+                            b.vy = -Math.abs(b.vy);
+                            b.revealTimer = 1.0;
+                            if (this.state === 'PLAYING') this.sound.wallBounce();
+                            this.spawnParticles(b.x, b.y + half, 6, 0.6);
+                        }
+
+                        // Bumper Pinball Collisions
+                        if (hasBumpers) {
+                            for (const bmp of this.bumpers) {
+                                const bdx = b.x - bmp.x;
+                                const bdy = b.y - bmp.y;
+                                const bdist = Math.hypot(bdx, bdy);
+                                const minDist = bmp.radius + half;
+                                if (bdist < minDist && bdist > 0.001) {
+                                    const nx = bdx / bdist;
+                                    const ny = bdy / bdist;
+                                    b.x = bmp.x + nx * (minDist + 1);
+                                    b.y = bmp.y + ny * (minDist + 1);
+
+                                    const speed = Math.min(MAX_BALL_SPEED, Math.hypot(b.vx, b.vy) * 1.07);
+                                    let newVx = nx * speed;
+                                    let newVy = ny * speed;
+                                    // Prevent pure vertical bumper loops
+                                    if (Math.abs(newVx) < speed * 0.38) {
+                                        newVx = Math.sign(newVx || (Math.random() - 0.5)) * speed * 0.42;
+                                        const rem = Math.sqrt(Math.max(0, speed * speed - newVx * newVx));
+                                        newVy = Math.sign(newVy || 1) * rem;
+                                    }
+                                    b.vx = newVx;
+                                    b.vy = newVy;
+                                    b.revealTimer = 1.0;
+                                    bmp.pulse = 1.0;
+                                    if (this.state === 'PLAYING') this.sound.bumperPing();
+                                    this.spawnParticles(bmp.x + nx * bmp.radius, bmp.y + ny * bmp.radius, 10, 0.9);
+                                    this.spawnShockwave(bmp.x, bmp.y, 52);
+                                }
+                            }
+                        }
+
+                        // Left Paddle Collision
+                        if (b.vx < 0 &&
+                            b.x - half <= this.leftPaddle.x + this.leftPaddle.width &&
+                            b.x + half >= this.leftPaddle.x &&
+                            b.y + half >= this.leftPaddle.y &&
+                            b.y - half <= this.leftPaddle.y + this.leftPaddle.height) {
+                            this.handlePaddleCollision(b, this.leftPaddle, 1);
+                        }
+
+                        // Right Paddle Collision
+                        if (b.vx > 0 &&
+                            b.x + half >= this.rightPaddle.x &&
+                            b.x - half <= this.rightPaddle.x + this.rightPaddle.width &&
+                            b.y + half >= this.rightPaddle.y &&
+                            b.y - half <= this.rightPaddle.y + this.rightPaddle.height) {
+                            this.handlePaddleCollision(b, this.rightPaddle, -1);
+                        }
+
+                        // Goal / Out-of-Bounds Check
+                        if (b.x + half < 0) {
+                            scoredSide = 'right';
+                            break;
+                        } else if (b.x - half > this.virtualWidth) {
+                            scoredSide = 'left';
+                            break;
+                        }
+                    }
+
+                    if (scoredSide) {
+                        if (this.state === 'TITLE') {
+                            this.balls[idx] = this.createBall(scoredSide === 'left' ? -1 : 1);
+                        } else {
+                            this.balls.splice(idx, 1);
+                            const matchEnded = this.handlePointScored(scoredSide);
+                            if (matchEnded) return;
+                        }
+                    }
+                }
+            }
+
+            handlePaddleCollision(ball, paddle, outDirX) {
+                const half = ball.size / 2;
+                ball.x = outDirX === 1
+                    ? paddle.x + paddle.width + half
+                    : paddle.x - half;
+
+                // Classic 1972 8-segment deflection angle
+                const relIntersectY = (paddle.y + paddle.height / 2) - ball.y;
+                const normalized = Math.max(-1, Math.min(1, relIntersectY / (paddle.height / 2)));
+                const segment = Math.round(normalized * 4) / 4;
+                const maxBounceAngle = (5 * Math.PI) / 12; // 75 deg max
+                const bounceAngle = segment * maxBounceAngle;
+                const isExtreme = this.settings.gameMode === 'extreme';
+                const accelStep = (this.settings.gameMode === 'speed' || isExtreme) ? 36 : 24;
+                const currentSpeed = Math.hypot(ball.vx, ball.vy);
+                const nextSpeed = Math.min(MAX_BALL_SPEED, currentSpeed + accelStep);
+
+                ball.vx = Math.cos(bounceAngle) * nextSpeed * outDirX;
+                ball.vy = -Math.sin(bounceAngle) * nextSpeed;
+                ball.revealTimer = 1.0;
+                ball.wellTrapTimer = 0;
+
+                paddle.hitFlash = 1.0;
+
+                if (this.state === 'PLAYING') {
+                    this.rallyHits++;
+                    this.updateTelemetryHUD();
+                    this.sound.paddleHit(this.settings.dopamineMode ? this.rallyHits : 0);
+                    this.triggerShake(5, 0.11);
+                    this.spawnParticles(ball.x, ball.y, 14, 1);
+                    this.spawnShockwave(ball.x, ball.y, 60);
+                    this.triggerDopamineEvent(ball.x, ball.y, 'hit');
+
+                    // Chaos Multi-Ball / Extreme: spawn extra ball every 4 hits up to 5 balls
+                    if ((this.settings.gameMode === 'multiball' || isExtreme) && this.rallyHits % 4 === 0 && this.balls.length < 5) {
+                        const extra = this.createBall(outDirX);
+                        extra.y = ball.y;
+                        extra.vy = -ball.vy * 0.85;
+                        this.balls.push(extra);
+                        this.sound.spawnChime();
+                    }
+
+                    // Shrinking Paddles / Extreme: shrink every 6 rally hits
+                    if ((this.settings.gameMode === 'shrink' || isExtreme) && this.rallyHits % 6 === 0) {
+                        this.shrinkPaddleSymmetrically(this.leftPaddle, 6);
+                        this.shrinkPaddleSymmetrically(this.rightPaddle, 6);
+                    }
+                }
+            }
+
+            handlePointScored(scorer) {
+                this.sound.scoreBuzz();
+                this.triggerShake(9, 0.22);
+                const isShrink = this.settings.gameMode === 'shrink' || this.settings.gameMode === 'extreme';
+
+                if (scorer === 'left') {
+                    this.scores.left++;
+                    this.scoreFlash.left = 1.0;
+                    this.nextServeDir = -1;
+                    if (isShrink) {
+                        this.shrinkPaddleSymmetrically(this.leftPaddle, 7);
+                    }
+                } else {
+                    this.scores.right++;
+                    this.scoreFlash.right = 1.0;
+                    this.nextServeDir = 1;
+                    if (isShrink) {
+                        this.shrinkPaddleSymmetrically(this.rightPaddle, 7);
+                    }
+                }
+
+                this.triggerDopamineEvent(
+                    scorer === 'left' ? this.virtualWidth * 0.72 : this.virtualWidth * 0.28,
+                    this.virtualHeight * 0.45,
+                    'score'
+                );
+
+                // Win check
+                if (this.scores.left >= this.settings.winScore || this.scores.right >= this.settings.winScore) {
+                    this.state = 'GAMEOVER';
+                    const leftWon = this.scores.left >= this.settings.winScore;
+                    let winnerText = leftWon ? 'PLAYER 1 WINS!' : 'PLAYER 2 WINS!';
+                    if (this.settings.matchType === '1p' && !leftWon) {
+                        winnerText = 'CPU WINS!';
+                    } else if (this.settings.matchType === 'aivai') {
+                        winnerText = leftWon ? 'CPU 1 WINS!' : 'CPU 2 WINS!';
+                    }
+
+                    document.getElementById('winner-headline').textContent = winnerText;
+                    document.getElementById('final-score-line').textContent = `${this.scores.left} — ${this.scores.right}`;
+                    this.showOverlay('gameover-overlay');
+                    return true;
+                }
+
+                // If no balls remain in play, serve the next round
+                if (this.balls.length === 0) {
+                    this.prepareServe(this.nextServeDir);
+                }
+                return false;
+            }
+
+            resizeCanvas() {
+                const frame = document.getElementById('crt-frame');
+                const rect = frame.getBoundingClientRect();
+                const dpr = Math.min(window.devicePixelRatio || 1, 2);
+                const w = Math.max(1, Math.round(rect.width * dpr));
+                const h = Math.max(1, Math.round(rect.height * dpr));
+                if (this.canvas.width !== w || this.canvas.height !== h) {
+                    this.canvas.width = w;
+                    this.canvas.height = h;
+                }
+            }
+
+            render() {
+                const ctx = this.ctx;
+                const t = this.getActiveTheme();
+                const scaleX = this.canvas.width / this.virtualWidth;
+                const scaleY = this.canvas.height / this.virtualHeight;
+                const isArcade = this.settings.visualStyle === 'arcade';
+                const isDefault = this.settings.visualStyle === 'default';
+                const isFancy = this.settings.visualStyle === 'fancy';
+
+                ctx.save();
+                ctx.imageSmoothingEnabled = !isArcade;
+                ctx.scale(scaleX, scaleY);
+
+                if (this.shakeTimer > 0 && this.shakeMagnitude > 0) {
+                    const sx = (Math.random() * 2 - 1) * this.shakeMagnitude;
+                    const sy = (Math.random() * 2 - 1) * this.shakeMagnitude;
+                    ctx.translate(sx, sy);
+                }
+
+                // Clear court background
+                ctx.fillStyle = t.crtBg;
+                ctx.fillRect(0, 0, this.virtualWidth, this.virtualHeight);
+
+                // Dopamine flash tint & rainbow border pulse
+                if (this.dopamineFlash > 0 && this.settings.dopamineMode) {
+                    ctx.save();
+                    const hue = (performance.now() * 0.35) % 360;
+                    ctx.globalAlpha = this.dopamineFlash * 0.32;
+                    ctx.fillStyle = `hsl(${hue}, 95%, 60%)`;
+                    ctx.fillRect(0, 0, this.virtualWidth, this.virtualHeight);
+                    ctx.restore();
+                }
+
+                if (this.settings.dopamineMode && this.state === 'PLAYING') {
+                    const hue = (performance.now() * 0.22) % 360;
+                    ctx.save();
+                    ctx.strokeStyle = `hsl(${hue}, 95%, 60%)`;
+                    ctx.lineWidth = 6;
+                    ctx.strokeRect(3, 3, this.virtualWidth - 6, this.virtualHeight - 6);
+
+                    if (this.rallyHits >= 2) {
+                        ctx.font = this.settings.fancierMode
+                            ? '900 20px "Cinzel Decorative", serif'
+                            : '700 14px "Press Start 2P", monospace';
+                        ctx.textAlign = 'center';
+                        ctx.fillStyle = `hsl(${(hue + 140) % 360}, 95%, 65%)`;
+                        ctx.fillText(`STREAK x${this.rallyHits}!`, this.virtualWidth / 2, this.virtualHeight - 22);
+                    }
+                    ctx.restore();
+                }
+
+                // Default Mode Court Rails & Center Ring
+                if (isDefault && this.settings.defaultRails) {
+                    ctx.save();
+                    ctx.strokeStyle = t.crtNet;
+                    ctx.globalAlpha = 0.35;
+                    ctx.lineWidth = 2;
+                    ctx.beginPath();
+                    ctx.moveTo(18, 8);
+                    ctx.lineTo(this.virtualWidth - 18, 8);
+                    ctx.moveTo(18, this.virtualHeight - 8);
+                    ctx.lineTo(this.virtualWidth - 18, this.virtualHeight - 8);
+                    ctx.stroke();
+
+                    ctx.beginPath();
+                    ctx.arc(this.virtualWidth / 2, this.virtualHeight / 2, 58, 0, Math.PI * 2);
+                    ctx.stroke();
+                    ctx.restore();
+                }
+
+                // Fancy Mode Glow Config
+                const fancyGlowBlur = isFancy
+                    ? (this.settings.fancyGlow === 'max' ? 22 : this.settings.fancyGlow === 'medium' ? 12 : 0)
+                    : 0;
+
+                // Center Dashed Net
+                ctx.save();
+                ctx.fillStyle = t.crtNet;
+                const netWidth = 6;
+                const netDash = 16;
+                const netGap = 14;
+                const netX = Math.round(this.virtualWidth / 2 - netWidth / 2);
+                for (let y = 10; y < this.virtualHeight - 10; y += netDash + netGap) {
+                    ctx.fillRect(netX, y, netWidth, netDash);
+                }
+                ctx.restore();
+
+                // Gravity Well Singularity Visuals
+                if (this.settings.gameMode === 'gravity' || this.settings.gameMode === 'extreme') {
+                    this.renderGravityWell(ctx, t, isArcade);
+                }
+
+                // Bumper Pinball Visuals
+                if (this.settings.gameMode === 'bumper' || this.settings.gameMode === 'extreme') {
+                    this.renderBumpers(ctx, t, fancyGlowBlur);
+                }
+
+                // Symmetrical Retro 7-Segment Score Counters
+                this.renderScores(ctx, t, isDefault && this.settings.defaultRecoil, fancyGlowBlur);
+
+                // Shockwaves (Fancy Mode & Dopamine Mode)
+                for (const sw of this.shockwaves) {
+                    ctx.save();
+                    ctx.strokeStyle = sw.color || t.crtFg;
+                    ctx.globalAlpha = Math.max(0, sw.life / sw.maxLife) * 0.75;
+                    ctx.lineWidth = 3;
+                    ctx.beginPath();
+                    ctx.arc(sw.x, sw.y, sw.radius, 0, Math.PI * 2);
+                    ctx.stroke();
+                    ctx.restore();
+                }
+
+                // Paddles
+                this.renderPaddle(ctx, this.leftPaddle, t, isDefault && this.settings.defaultRecoil, fancyGlowBlur);
+                this.renderPaddle(ctx, this.rightPaddle, t, isDefault && this.settings.defaultRecoil, fancyGlowBlur);
+
+                // Balls & Motion Trails
+                this.renderBalls(ctx, t, isArcade, isDefault, isFancy, fancyGlowBlur);
+
+                // Serve-Ready Pulse Reticle (Default & Fancy Modes)
+                if (this.state === 'SERVE_DELAY' && !isArcade && (!isDefault || this.settings.defaultReticle)) {
+                    this.renderServeReticle(ctx, t);
+                }
+
+                // Particles & Confetti
+                for (const p of this.particles) {
+                    ctx.save();
+                    ctx.fillStyle = p.color || t.crtFg;
+                    ctx.globalAlpha = Math.max(0, p.life / p.maxLife);
+                    ctx.fillRect(p.x - p.size / 2, p.y - p.size / 2, p.size, p.size);
+                    ctx.restore();
+                }
+
+                for (const c of this.confetti) {
+                    ctx.save();
+                    ctx.translate(c.x, c.y);
+                    ctx.rotate(c.rot);
+                    ctx.globalAlpha = Math.max(0, c.life / c.maxLife);
+                    ctx.fillStyle = c.color;
+                    ctx.fillRect(-c.size / 2, -c.size / 4, c.size, c.size / 2);
+                    ctx.restore();
+                }
+
+                // Dopamine Floating Callout Texts (Auto-fitted & clamped inside 4:3 court bounds)
+                for (const ft of this.floatingTexts) {
+                    ctx.save();
+                    ctx.font = this.settings.fancierMode
+                        ? '900 22px "Cinzel Decorative", serif'
+                        : '700 18px "Press Start 2P", monospace';
+                    const rawWidth = ctx.measureText(ft.text).width || 120;
+                    const maxAllowedWidth = this.virtualWidth - 44;
+                    const effectiveScale = Math.min(ft.scale, maxAllowedWidth / rawWidth);
+                    const halfW = (rawWidth * effectiveScale) / 2;
+                    const clampedX = Math.max(halfW + 22, Math.min(this.virtualWidth - halfW - 22, ft.x));
+                    const clampedY = Math.max(46, Math.min(this.virtualHeight - 26, ft.y));
+
+                    ctx.translate(clampedX, clampedY);
+                    ctx.scale(effectiveScale, effectiveScale);
+                    ctx.globalAlpha = Math.min(1, (ft.life / ft.maxLife) * 1.45);
+                    ctx.textAlign = 'center';
+                    ctx.lineWidth = 4;
+                    ctx.strokeStyle = t.crtBg;
+                    ctx.strokeText(ft.text, 0, 0);
+                    ctx.fillStyle = ft.color || t.crtFg;
+                    ctx.fillText(ft.text, 0, 0);
+                    ctx.restore();
+                }
+
+                ctx.restore();
+            }
+
+            renderGravityWell(ctx, t, isArcade) {
+                const cx = this.virtualWidth / 2;
+                const cy = this.virtualHeight / 2;
+                ctx.save();
+                if (isArcade) {
+                    ctx.fillStyle = t.crtFg;
+                    ctx.fillRect(cx - 10, cy - 10, 20, 20);
+                    ctx.strokeStyle = t.crtNet;
+                    ctx.lineWidth = 2;
+                    ctx.strokeRect(cx - 26, cy - 26, 52, 52);
+                } else {
+                    // Outer gravity field ring
+                    ctx.strokeStyle = t.crtNet;
+                    ctx.globalAlpha = 0.25;
+                    ctx.lineWidth = 1.5;
+                    ctx.setLineDash([6, 6]);
+                    ctx.beginPath();
+                    ctx.arc(cx, cy, 150, this.gravityAngle * 0.4, this.gravityAngle * 0.4 + Math.PI * 2);
+                    ctx.stroke();
+                    ctx.setLineDash([]);
+
+                    // Event horizon ring
+                    ctx.globalAlpha = 0.75;
+                    ctx.strokeStyle = t.crtFg;
+                    ctx.lineWidth = 2.5;
+                    ctx.beginPath();
+                    ctx.arc(cx, cy, 26 + Math.sin(this.gravityAngle * 2) * 3, 0, Math.PI * 2);
+                    ctx.stroke();
+
+                    // Singularity core
+                    ctx.globalAlpha = 1;
+                    ctx.fillStyle = t.crtFg;
+                    ctx.beginPath();
+                    ctx.arc(cx, cy, 10, 0, Math.PI * 2);
+                    ctx.fill();
+                }
+                ctx.restore();
+            }
+
+            renderBumpers(ctx, t, glowBlur) {
+                for (const bmp of this.bumpers) {
+                    ctx.save();
+                    if (glowBlur > 0) {
+                        ctx.shadowColor = t.crtFg;
+                        ctx.shadowBlur = glowBlur;
+                    }
+                    const r = bmp.radius + bmp.pulse * 5;
+                    ctx.strokeStyle = t.crtFg;
+                    ctx.lineWidth = 3;
+                    ctx.beginPath();
+                    ctx.arc(bmp.x, bmp.y, r, 0, Math.PI * 2);
+                    ctx.stroke();
+
+                    ctx.fillStyle = bmp.pulse > 0.1 ? t.crtFg : t.crtNet;
+                    ctx.beginPath();
+                    ctx.arc(bmp.x, bmp.y, r * 0.48, 0, Math.PI * 2);
+                    ctx.fill();
+                    ctx.restore();
+                }
+            }
+
+            renderPaddle(ctx, paddle, t, allowRecoil, glowBlur) {
+                ctx.save();
+                if (glowBlur > 0) {
+                    ctx.shadowColor = t.crtFg;
+                    ctx.shadowBlur = glowBlur;
+                }
+                const recoilOffset = allowRecoil && paddle.hitFlash > 0
+                    ? (paddle === this.leftPaddle ? -4 : 4) * paddle.hitFlash
+                    : 0;
+                const expandY = allowRecoil && paddle.hitFlash > 0 ? 4 * paddle.hitFlash : 0;
+
+                ctx.fillStyle = t.crtFg;
+                ctx.fillRect(
+                    Math.round(paddle.x + recoilOffset),
+                    Math.round(paddle.y - expandY / 2),
+                    paddle.width,
+                    Math.round(paddle.height + expandY)
+                );
+                ctx.restore();
+            }
+
+            renderBalls(ctx, t, isArcade, isDefault, isFancy, glowBlur) {
+                const isStealth = this.settings.gameMode === 'stealth' || this.settings.gameMode === 'extreme';
+                const allowTrail = !isArcade && (
+                    (isDefault && this.settings.defaultTrail !== 'off') ||
+                    (isFancy && this.settings.fancyTrail !== 'off')
+                );
+
+                for (const b of this.balls) {
+                    let alpha = 1.0;
+                    if (isStealth && this.state === 'PLAYING') {
+                        const distFromCenter = Math.abs(b.x - this.virtualWidth / 2);
+                        const cloakAlpha = distFromCenter < 180 ? 0.04 : Math.min(1, (distFromCenter - 180) / 140);
+                        alpha = Math.max(cloakAlpha, b.revealTimer);
+                    }
+
+                    // Motion trail
+                    if (allowTrail && b.trail.length > 1) {
+                        for (let i = 0; i < b.trail.length; i++) {
+                            const pt = b.trail[i];
+                            const ratio = (i + 1) / b.trail.length;
+                            ctx.save();
+                            ctx.fillStyle = t.crtFg;
+                            ctx.globalAlpha = alpha * ratio * (isFancy ? 0.34 : 0.2);
+                            const sz = isFancy ? b.size * (0.45 + ratio * 0.55) : b.size;
+                            ctx.fillRect(Math.round(pt.x - sz / 2), Math.round(pt.y - sz / 2), Math.round(sz), Math.round(sz));
+                            ctx.restore();
+                        }
+                    }
+
+                    // Ball square
+                    ctx.save();
+                    ctx.globalAlpha = alpha;
+                    if (glowBlur > 0) {
+                        ctx.shadowColor = t.crtFg;
+                        ctx.shadowBlur = glowBlur;
+                    }
+                    ctx.fillStyle = t.crtFg;
+                    ctx.fillRect(
+                        Math.round(b.x - b.size / 2),
+                        Math.round(b.y - b.size / 2),
+                        b.size,
+                        b.size
+                    );
+                    ctx.restore();
+                }
+            }
+
+            renderServeReticle(ctx, t) {
+                const b = this.balls[0];
+                if (!b) return;
+                const dir = Math.sign(b.vx) || 1;
+                const pulse = 0.5 + 0.5 * Math.sin(performance.now() * 0.012);
+
+                ctx.save();
+                ctx.strokeStyle = t.crtFg;
+                ctx.globalAlpha = 0.45 + pulse * 0.45;
+                ctx.lineWidth = 2;
+                ctx.strokeRect(b.x - 14 - pulse * 4, b.y - 14 - pulse * 4, 28 + pulse * 8, 28 + pulse * 8);
+
+                // Directional chevron
+                const cx = b.x + dir * (24 + pulse * 6);
+                ctx.beginPath();
+                ctx.moveTo(cx - dir * 6, b.y - 7);
+                ctx.lineTo(cx, b.y);
+                ctx.lineTo(cx - dir * 6, b.y + 7);
+                ctx.stroke();
+                ctx.restore();
+            }
+
+            renderScores(ctx, t, allowPop, glowBlur) {
+                const cx = this.virtualWidth / 2;
+                const offset = 100;
+                const topY = 44;
+
+                this.drawScoreNumber(ctx, this.scores.left, cx - offset, topY, 'right', t, allowPop ? this.scoreFlash.left : 0, glowBlur);
+                this.drawScoreNumber(ctx, this.scores.right, cx + offset, topY, 'left', t, allowPop ? this.scoreFlash.right : 0, glowBlur);
+            }
+
+            drawScoreNumber(ctx, value, anchorX, topY, align, t, popAmount, glowBlur) {
+                const str = String(value);
+
+                // Fancier Mode: Render ornate calligraphic serif scoreboard numerals
+                if (this.settings.fancierMode) {
+                    ctx.save();
+                    if (glowBlur > 0) {
+                        ctx.shadowColor = t.crtFg;
+                        ctx.shadowBlur = glowBlur;
+                    }
+                    ctx.font = '900 66px "Cinzel Decorative", "Playfair Display", Georgia, serif';
+                    ctx.textBaseline = 'top';
+                    ctx.textAlign = align === 'right' ? 'right' : 'left';
+                    const metrics = ctx.measureText(str);
+                    const textW = metrics.width || 44;
+                    const midX = align === 'right' ? anchorX - textW / 2 : anchorX + textW / 2;
+                    const midY = topY + 30;
+
+                    if (popAmount > 0) {
+                        const scale = 1 + popAmount * 0.2;
+                        ctx.translate(midX, midY);
+                        ctx.scale(scale, scale);
+                        ctx.translate(-midX, -midY);
+                    }
+
+                    ctx.fillStyle = t.crtFg;
+                    ctx.fillText(str, anchorX, topY - 4);
+                    ctx.restore();
+                    return;
+                }
+
+                const digitW = 34;
+                const digitH = 58;
+                const gap = 12;
+                const totalW = str.length * digitW + (str.length - 1) * gap;
+                const startX = align === 'right' ? anchorX - totalW : anchorX;
+
+                ctx.save();
+                if (glowBlur > 0) {
+                    ctx.shadowColor = t.crtFg;
+                    ctx.shadowBlur = glowBlur;
+                }
+                if (popAmount > 0) {
+                    const scale = 1 + popAmount * 0.16;
+                    const midX = startX + totalW / 2;
+                    const midY = topY + digitH / 2;
+                    ctx.translate(midX, midY);
+                    ctx.scale(scale, scale);
+                    ctx.translate(-midX, -midY);
+                }
+
+                ctx.fillStyle = t.crtFg;
+                for (let i = 0; i < str.length; i++) {
+                    const d = parseInt(str[i], 10);
+                    const dx = startX + i * (digitW + gap);
+                    this.drawSevenSegmentDigit(ctx, d, dx, topY, digitW, digitH);
+                }
+                ctx.restore();
+            }
+
+            drawSevenSegmentDigit(ctx, digit, x, y, w, h) {
+                const thick = 8;
+                const halfH = Math.floor(h / 2);
+                // Segments: [top, topRight, bottomRight, bottom, bottomLeft, topLeft, middle]
+                const map = {
+                    0: [1, 1, 1, 1, 1, 1, 0],
+                    1: [0, 1, 1, 0, 0, 0, 0],
+                    2: [1, 1, 0, 1, 1, 0, 1],
+                    3: [1, 1, 1, 1, 0, 0, 1],
+                    4: [0, 1, 1, 0, 0, 1, 1],
+                    5: [1, 0, 1, 1, 0, 1, 1],
+                    6: [1, 0, 1, 1, 1, 1, 1],
+                    7: [1, 1, 1, 0, 0, 0, 0],
+                    8: [1, 1, 1, 1, 1, 1, 1],
+                    9: [1, 1, 1, 1, 0, 1, 1]
+                };
+                const segs = map[digit] || map[0];
+
+                if (segs[0]) ctx.fillRect(x, y, w, thick); // Top
+                if (segs[1]) ctx.fillRect(x + w - thick, y, thick, halfH + thick / 2); // Top-Right
+                if (segs[2]) ctx.fillRect(x + w - thick, y + halfH - thick / 2, thick, halfH + thick / 2); // Bottom-Right
+                if (segs[3]) ctx.fillRect(x, y + h - thick, w, thick); // Bottom
+                if (segs[4]) ctx.fillRect(x, y + halfH - thick / 2, thick, halfH + thick / 2); // Bottom-Left
+                if (segs[5]) ctx.fillRect(x, y, thick, halfH + thick / 2); // Top-Left
+                if (segs[6]) ctx.fillRect(x, y + halfH - thick / 2, w, thick); // Middle
+            }
+
+            clientToVirtualCoords(clientX, clientY) {
+                const rect = this.canvas.getBoundingClientRect();
+                if (!rect.width || !rect.height) {
+                    return { x: this.virtualWidth / 2, y: this.virtualHeight / 2 };
+                }
+                return {
+                    x: ((clientX - rect.left) / rect.width) * this.virtualWidth,
+                    y: ((clientY - rect.top) / rect.height) * this.virtualHeight
+                };
+            }
+
+            bindEvents() {
+                window.addEventListener('resize', () => this.resizeCanvas());
+
+                // Keyboard Controls
+                window.addEventListener('keydown', (e) => {
+                    if (['ArrowUp', 'ArrowDown', 'Space'].includes(e.code)) {
+                        e.preventDefault();
+                    }
+                    this.keys.add(e.code);
+
+                    if (e.code === 'KeyP' || e.code === 'Escape') {
+                        const settingsOpen = !document.getElementById('settings-modal').classList.contains('hidden');
+                        const gameOptsOpen = !document.getElementById('game-options-modal').classList.contains('hidden');
+                        if (settingsOpen) {
+                            this.sound.menuClose();
+                            this.closeSettingsModal();
+                            return;
+                        }
+                        if (gameOptsOpen) {
+                            this.sound.menuClose();
+                            this.closeGameOptionsModal();
+                            return;
+                        }
+                        if (this.state === 'PLAYING' || this.state === 'SERVE_DELAY' || this.state === 'PAUSED') {
+                            this.sound.menuClick();
+                            this.togglePause();
+                        }
+                    } else if ((e.code === 'Enter' || e.code === 'Space') && this.state === 'TITLE') {
+                        const settingsOpen = !document.getElementById('settings-modal').classList.contains('hidden');
+                        const gameOptsOpen = !document.getElementById('game-options-modal').classList.contains('hidden');
+                        if (!settingsOpen && !gameOptsOpen) {
+                            this.sound.menuClick();
+                            this.startNewMatch();
+                        }
+                    }
+                });
+
+                window.addEventListener('keyup', (e) => {
+                    this.keys.delete(e.code);
+                });
+
+                // Mouse Control for 1P Paddle
+                this.canvas.addEventListener('mousemove', (e) => {
+                    if (this.state === 'PLAYING' || this.state === 'SERVE_DELAY') {
+                        const pos = this.clientToVirtualCoords(e.clientX, e.clientY);
+                        this.mouseTargetY = pos.y;
+                    }
+                });
+
+                // Multi-Touch Drag Controls
+                const handleTouch = (e) => {
+                    if (this.state === 'PLAYING' || this.state === 'SERVE_DELAY') {
+                        e.preventDefault();
+                        for (let i = 0; i < e.changedTouches.length; i++) {
+                            const t = e.changedTouches[i];
+                            const pos = this.clientToVirtualCoords(t.clientX, t.clientY);
+                            const existing = this.activeTouches.get(t.identifier);
+                            const side = existing ? existing.side : (pos.x < this.virtualWidth / 2 ? 'left' : 'right');
+                            this.activeTouches.set(t.identifier, { side, y: pos.y });
+                        }
+                    }
+                };
+
+                const endTouch = (e) => {
+                    for (let i = 0; i < e.changedTouches.length; i++) {
+                        this.activeTouches.delete(e.changedTouches[i].identifier);
+                    }
+                };
+
+                this.canvas.addEventListener('touchstart', handleTouch, { passive: false });
+                this.canvas.addEventListener('touchmove', handleTouch, { passive: false });
+                this.canvas.addEventListener('touchend', endTouch);
+                this.canvas.addEventListener('touchcancel', endTouch);
+
+                // Menu Sound Effects on Hover across UI Buttons
+                document.addEventListener('mouseover', (e) => {
+                    const btn = e.target.closest('button, label.arcade-btn');
+                    if (btn && !btn.disabled) {
+                        this.sound.menuHover();
+                    }
+                });
+
+                // Title Screen Buttons
+                document.getElementById('title-start-btn').addEventListener('click', () => {
+                    this.sound.menuClick();
+                    this.startNewMatch();
+                });
+
+                document.getElementById('title-game-btn').addEventListener('click', () => {
+                    this.sound.menuOpen();
+                    this.openGameOptionsModal();
+                });
+
+                document.getElementById('title-settings-btn').addEventListener('click', () => {
+                    this.sound.menuOpen();
+                    this.openSettingsModal();
+                });
+
+                // Standalone Game Options Modal Buttons
+                document.getElementById('game-options-play-btn').addEventListener('click', () => {
+                    this.sound.menuClick();
+                    this.closeGameOptionsModal();
+                    this.startNewMatch();
+                });
+
+                document.getElementById('game-options-close-btn').addEventListener('click', () => {
+                    this.sound.menuClose();
+                    this.closeGameOptionsModal();
+                });
+
+                document.getElementById('game-options-modal').addEventListener('click', (e) => {
+                    if (e.target.id === 'game-options-modal') {
+                        this.sound.menuClose();
+                        this.closeGameOptionsModal();
+                    }
+                });
+
+                // Pause Button & Pause Menu
+                document.getElementById('pause-icon-btn').addEventListener('click', () => {
+                    this.sound.menuClick();
+                    this.togglePause();
+                });
+
+                document.getElementById('pause-resume-btn').addEventListener('click', () => {
+                    this.sound.menuClick();
+                    this.togglePause();
+                });
+
+                document.getElementById('pause-settings-btn').addEventListener('click', () => {
+                    this.sound.menuOpen();
+                    this.openSettingsModal();
+                });
+
+                document.getElementById('pause-restart-btn').addEventListener('click', () => {
+                    this.sound.menuClick();
+                    this.startNewMatch();
+                });
+
+                document.getElementById('pause-title-btn').addEventListener('click', () => {
+                    this.sound.menuClick();
+                    this.setupAttractDemo();
+                });
+
+                // Game Over Menu
+                document.getElementById('gameover-rematch-btn').addEventListener('click', () => {
+                    this.sound.menuClick();
+                    this.startNewMatch();
+                });
+
+                document.getElementById('gameover-settings-btn').addEventListener('click', () => {
+                    this.sound.menuOpen();
+                    this.openSettingsModal();
+                });
+
+                document.getElementById('gameover-title-btn').addEventListener('click', () => {
+                    this.sound.menuClick();
+                    this.setupAttractDemo();
+                });
+
+                // Settings Modal Close & Tabs
+                document.getElementById('settings-close-btn').addEventListener('click', () => {
+                    this.sound.menuClose();
+                    this.closeSettingsModal();
+                });
+
+                document.getElementById('settings-modal').addEventListener('click', (e) => {
+                    if (e.target.id === 'settings-modal') {
+                        this.sound.menuClose();
+                        this.closeSettingsModal();
+                    }
+                });
+
+                document.querySelectorAll('.tab-btn').forEach((btn) => {
+                    btn.addEventListener('click', () => {
+                        this.sound.menuClick();
+                        this.switchSettingsTab(btn.dataset.tab);
+                    });
+                });
+
+                // Pill Option Buttons (shared across Game Options and Settings)
+                document.querySelectorAll('.pill-option[data-setting]').forEach((btn) => {
+                    btn.addEventListener('click', () => {
+                        this.sound.menuClick();
+                        const key = btn.dataset.setting;
+                        let val = btn.dataset.value;
+                        if (key === 'winScore') val = parseInt(val, 10);
+                        this.settings[key] = val;
+                        this.saveSettings();
+                        this.syncSettingsUI();
+                        this.updateStatusStrings();
+
+                        if (key === 'matchType' || key === 'aiDifficulty' || key === 'winScore') {
+                            if (this.state === 'TITLE') {
+                                this.setupAttractDemo();
+                            } else {
+                                this.startNewMatch(true);
+                            }
+                        }
+                    });
+                });
+
+                // Style Presentation Cards
+                document.querySelectorAll('.style-card-btn').forEach((btn) => {
+                    btn.addEventListener('click', () => {
+                        this.sound.menuClick();
+                        this.settings.visualStyle = btn.dataset.style;
+                        if (this.settings.visualStyle === 'arcade') {
+                            this.balls.forEach((b) => { b.trail.length = 0; });
+                            this.particles = [];
+                            this.shockwaves = [];
+                        }
+                        this.saveSettings();
+                        this.syncSettingsUI();
+                    });
+                });
+
+                // Sub-Style Toggle Buttons
+                const bindBoolToggle = (btnId, settingKey, postFn = null) => {
+                    const el = document.getElementById(btnId);
+                    if (!el) return;
+                    el.addEventListener('click', () => {
+                        this.settings[settingKey] = !this.settings[settingKey];
+                        if (settingKey === 'soundEnabled') {
+                            this.sound.enabled = this.settings.soundEnabled;
+                        }
+                        this.sound.menuToggle(this.settings[settingKey]);
+                        this.saveSettings();
+                        this.syncSettingsUI();
+                        if (postFn) postFn();
+                    });
+                };
+
+                bindBoolToggle('toggle-default-rails-btn', 'defaultRails');
+                bindBoolToggle('toggle-default-recoil-btn', 'defaultRecoil');
+                bindBoolToggle('toggle-default-reticle-btn', 'defaultReticle');
+                bindBoolToggle('toggle-fancy-shockwaves-btn', 'fancyShockwaves');
+                bindBoolToggle('toggle-scanlines-btn', 'scanlines', () => this.applyAVSettings());
+                bindBoolToggle('toggle-fps-btn', 'showFps', () => this.applyAVSettings());
+                bindBoolToggle('toggle-shake-btn', 'screenShake', () => this.applyAVSettings());
+                bindBoolToggle('toggle-sound-btn', 'soundEnabled', () => this.applyAVSettings());
+                bindBoolToggle('toggle-dopamine-btn', 'dopamineMode', () => this.applyExtraSettings());
+                bindBoolToggle('toggle-fancier-btn', 'fancierMode', () => this.applyExtraSettings());
+                bindBoolToggle('toggle-slowmo-btn', 'clutchSlowMo', () => this.applyExtraSettings());
+
+                // Custom Border File Input & Fit Controls
+                const borderInput = document.getElementById('custom-border-input');
+                borderInput.addEventListener('change', (e) => {
+                    const file = e.target.files && e.target.files[0];
+                    if (!file) return;
+                    const reader = new FileReader();
+                    reader.onload = (evt) => {
+                        this.settings.customBorderDataUrl = evt.target.result;
+                        this.settings.customBorderName = file.name;
+                        this.saveSettings();
+                        this.applyBorderSettings();
+                        this.syncSettingsUI();
+                        this.sound.menuClick();
+                    };
+                    reader.readAsDataURL(file);
+                    borderInput.value = '';
+                });
+
+                document.getElementById('clear-custom-border-btn').addEventListener('click', () => {
+                    this.sound.menuClick();
+                    this.settings.customBorderDataUrl = '';
+                    this.settings.customBorderName = '';
+                    this.saveSettings();
+                    this.applyBorderSettings();
+                    this.syncSettingsUI();
+                });
+
+                document.querySelectorAll('.gs-fit-btn').forEach((btn) => {
+                    btn.addEventListener('click', () => {
+                        this.sound.menuClick();
+                        this.settings.customBorderFit = btn.dataset.fit;
+                        this.saveSettings();
+                        this.applyBorderSettings();
+                        this.syncSettingsUI();
+                    });
+                });
+
+                // Custom Theme Studio Color Pickers
+                const customBgInput = document.getElementById('custom-theme-bg-input');
+                const customFgInput = document.getElementById('custom-theme-fg-input');
+                const activateCustomBtn = document.getElementById('activate-custom-theme-btn');
+
+                if (customBgInput) {
+                    customBgInput.addEventListener('input', (e) => {
+                        this.settings.customThemeBg = e.target.value;
+                        this.settings.theme = 'custom';
+                        this.saveSettings();
+                        this.applyTheme();
+                        this.syncSettingsUI();
+                    });
+                }
+
+                if (customFgInput) {
+                    customFgInput.addEventListener('input', (e) => {
+                        this.settings.customThemeFg = e.target.value;
+                        this.settings.theme = 'custom';
+                        this.saveSettings();
+                        this.applyTheme();
+                        this.syncSettingsUI();
+                    });
+                }
+
+                if (activateCustomBtn) {
+                    activateCustomBtn.addEventListener('click', () => {
+                        this.sound.menuClick();
+                        this.settings.theme = 'custom';
+                        this.saveSettings();
+                        this.applyTheme();
+                        this.syncSettingsUI();
+                    });
+                }
+            }
+
+            loop(timestamp) {
+                if (!this.lastTimestamp) this.lastTimestamp = timestamp;
+                const rawDt = (timestamp - this.lastTimestamp) / 1000;
+                this.lastTimestamp = timestamp;
+                const dt = Math.min(rawDt, 0.05);
+
+                // FPS calculation
+                this.fpsFrames++;
+                if (timestamp - this.fpsLastCheck >= 500) {
+                    this.currentFps = Math.round((this.fpsFrames * 1000) / (timestamp - this.fpsLastCheck));
+                    this.fpsFrames = 0;
+                    this.fpsLastCheck = timestamp;
+                    this.updateTelemetryHUD();
+                }
+
+                this.update(dt);
+                this.render();
+
+                requestAnimationFrame((ts) => this.loop(ts));
+            }
+
+            start() {
+                requestAnimationFrame((ts) => this.loop(ts));
+            }
+        }
+
+        window.onload = function () {
+            const game = new PongGame();
+            game.start();
+        };
+    </script>
+</body>
+</html>
